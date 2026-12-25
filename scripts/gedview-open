@@ -1,0 +1,34 @@
+#!/bin/bash
+# Lance gedview (installé à côté de ce script) ; propose un sélecteur de fichier si aucun argument n'est donné.
+# Les traces de lancement via le menu sont journalisées dans /tmp/gedview-open.log (jamais dans $HOME).
+LOG="/tmp/gedview-open.log"
+{
+    echo "=== gedview-open $(date '+%F %T') ==="
+    echo "USER=$USER  PWD=$PWD  TERM=${TERM:-<vide>}  TTY=$(tty 2>/dev/null || echo '<aucun>')"
+    echo "ARGV=[$*]"
+} >>"$LOG" 2>&1
+
+f="$1"
+if [ -z "$f" ]; then
+    {
+        echo "aucun fichier passe en argument, recherche d'un selecteur..."
+    } >>"$LOG" 2>&1
+    if command -v zenity >/dev/null 2>&1; then
+        f=$(zenity --file-selection --title="Choisir un fichier GEDCOM" \
+            --file-filter='GEDCOM | *.ged *.GED' --file-filter='Tous | *') || exit 0
+    elif command -v kdialog >/dev/null 2>&1; then
+        f=$(kdialog --getopenfilename "$HOME" '*.ged *.GED|GEDCOM') || exit 0
+    else
+        {
+            echo "ERREUR: ni zenity ni kdialog, et aucun argument ; pas de TTY pour faire une pause."
+        } >>"$LOG" 2>&1
+        echo "Installer zenity ou kdialog, ou lancer gedview avec un fichier en argument." >&2
+        exit 1
+    fi
+fi
+
+{
+    echo "lancement de gedview avec [$f]"
+} >>"$LOG" 2>&1
+
+exec "$(dirname "$(readlink -f "$0")")/gedview" "$f"

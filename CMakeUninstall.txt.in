@@ -1,0 +1,37 @@
+# Désinstallation générée par CMake — ne pas éditer manuellement.
+if(NOT DEFINED DESTDIR)
+    set(DESTDIR "")
+endif()
+
+# Binaire principal
+if(EXISTS "${DESTDIR}${CMAKE_INSTALL_PREFIX}/bin/gedview")
+    file(REMOVE "${DESTDIR}${CMAKE_INSTALL_PREFIX}/bin/gedview")
+endif()
+
+# Lanceur gedview-open
+if(EXISTS "${DESTDIR}${CMAKE_INSTALL_PREFIX}/bin/gedview-open")
+    file(REMOVE "${DESTDIR}${CMAKE_INSTALL_PREFIX}/bin/gedview-open")
+endif()
+
+# Entrées de menu .desktop
+if(EXISTS "${DESTDIR}@DESKTOP_DIR@/gedview.desktop")
+    file(REMOVE "${DESTDIR}@DESKTOP_DIR@/gedview.desktop")
+endif()
+if(EXISTS "${DESTDIR}@DESKTOP_DIR@/gedview-velocitty.desktop")
+    file(REMOVE "${DESTDIR}@DESKTOP_DIR@/gedview-velocitty.desktop")
+endif()
+
+# Langues
+if(EXISTS "${DESTDIR}@APPDIR@/lang")
+    file(REMOVE_RECURSE "${DESTDIR}@APPDIR@/lang")
+endif()
+
+# Répertoires s'ils sont vides
+if(EXISTS "${DESTDIR}@APPDIR@" AND IS_DIRECTORY "${DESTDIR}@APPDIR@")
+    file(REMOVE "${DESTDIR}@APPDIR@")
+endif()
+if(EXISTS "${DESTDIR}@DESKTOP_DIR@" AND IS_DIRECTORY "${DESTDIR}@DESKTOP_DIR@")
+    file(REMOVE "${DESTDIR}@DESKTOP_DIR@")
+endif()
+
+message(STATUS "Gedview désinstallé.")

@@ -1,0 +1,7 @@
+build/
+build-test/
+build-cov/
+build-asan/
+gedview
+!include/gedview/
+Testing/

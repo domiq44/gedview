@@ -1,0 +1,102 @@
+name: Build Windows
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  # Build et exécution des tests unitaires / d'intégration.
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up MSYS2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ncurses mingw-w64-x86_64-pkg-config
+          cache: true
+      - name: Configure CMake
+        shell: msys2 {0}
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DWINDOWS=ON
+      - name: Build
+        shell: msys2 {0}
+        run: cmake --build build -j
+      - name: Build and run unit/integration tests
+        shell: msys2 {0}
+        run: cmake --build build --target run_tests
+
+  # Vérifications qualité (parallèle avec build-and-test).
+  quality:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up MSYS2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ncurses mingw-w64-x86_64-pkg-config mingw-w64-x86_64-clang mingw-w64-x86_64-clang-tools-extra
+          cache: true
+      - name: Configure CMake
+        shell: msys2 {0}
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DWINDOWS=ON
+      - name: Format check (clang-format)
+        shell: msys2 {0}
+        run: cmake --build build --target format-check
+      - name: Lint (clang-tidy)
+        shell: msys2 {0}
+        run: cmake --build build --target lint
+
+  # Prépare le paquet de release (dépend du build).
+  package:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up MSYS2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ncurses mingw-w64-x86_64-pkg-config
+          cache: true
+      - name: Build
+        shell: msys2 {0}
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DWINDOWS=ON
+          cmake --build build -j
+      - name: Prepare release package
+        shell: msys2 {0}
+        run: |
+          mkdir -p gedview-pkg
+          cp build/gedview.exe gedview-pkg/
+          cp -r lang gedview-pkg/lang
+          cp LICENSE gedview-pkg/
+          cp gedcom-test.ged gedview-pkg/
+          cp -r media gedview-pkg/
+          # Copier les DLL runtime nécessaires (ncurses, MinGW) pour Wine
+          for dll in libncursesw6.dll libwinpthread-1.dll libgcc_s_seh-1.dll; do
+            if [ -f "/mingw64/bin/$dll" ]; then
+              cp "/mingw64/bin/$dll" gedview-pkg/
+            fi
+          done
+      - name: Create Windows archive
+        shell: msys2 {0}
+        run: |
+          tag=${GITHUB_REF#refs/tags/}
+          (cd gedview-pkg && tar czf "../gedview-${tag}-windows.tar.gz" *)
+      - name: Create or update release and attach archive
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF -replace '^refs/tags/', ''
+          gh release view "$tag" 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create "$tag" --title "Release $tag" --notes "GedView $tag"
+          }
+          gh release upload "$tag" "gedview-${tag}-windows.tar.gz" --clobber

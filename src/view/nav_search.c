@@ -1,0 +1,92 @@
+/* Recherche d'enregistrement dans la liste active. */
+#include "gedview/view/nav.h"
+
+#include <stdio.h>
+#include <string.h>
+#include <locale.h>
+#include <strings.h>
+#include <wchar.h>
+#include <wctype.h>
+
+#include "gedview/core/database.h"
+#include "gedview/core/records.h"
+#include "gedview/view/label.h"
+
+/* Recherche needle dans text sans casse, en Unicode si les deux chaînes sont convertibles. */
+static int contains_case_insensitive(const char *text, const char *needle, size_t byte_len) {
+#ifdef _WIN32
+    /* Sur Windows, forcer la locale UTF-8 pour que mbsrtowcs fonctionne avec les accents. */
+    if (!setlocale(LC_CTYPE, ".UTF-8")) setlocale(LC_CTYPE, "");
+#endif
+    wchar_t wide_text[256] = {0}, wide_needle[NAV_SEARCH_LEN] = {0};
+    const char *text_src = text, *needle_src = needle;
+    mbstate_t state = {0};
+    size_t text_len = mbsrtowcs(wide_text, &text_src, sizeof wide_text / sizeof *wide_text, &state);
+    size_t needle_len = mbsrtowcs(wide_needle, &needle_src, sizeof wide_needle / sizeof *wide_needle, &state);
+    if (text_len != (size_t)-1 && text_len < sizeof wide_text / sizeof *wide_text &&
+        needle_len != (size_t)-1 && needle_len < sizeof wide_needle / sizeof *wide_needle) {
+        for (size_t i = 0; i + needle_len <= text_len; i++) {
+            size_t j = 0;
+            while (j < needle_len && towlower(wide_text[i + j]) == towlower(wide_needle[j]))
+                j++;
+            if (j == needle_len) return 1;
+        }
+        return 0;
+    }
+    for (const char *q = text; *q; q++)
+        if (!strncasecmp(q, needle, byte_len)) return 1;
+    return 0;
+}
+
+/* Cherche needle dans les références REPO et les libellés des dépôts d'une source. */
+static int matches_repository(const Database *db, const Node *source, const char *needle, size_t len) {
+    if (!source) return 0;
+    for (const Node *c = source->child; c; c = c->next) {
+        if (strcmp(c->tag, "REPO") != 0) continue;
+        if (contains_case_insensitive(c->value, needle, len)) return 1;
+        const Node *repo = db_find(db, c->value);
+        if (!repo) continue;
+        char label[256];
+        display_label(db, K_REPO, repo, label, sizeof label);
+        if (contains_case_insensitive(label, needle, len)) return 1;
+    }
+    return 0;
+}
+
+/* Parcourt cycliquement la liste après la sélection courante et mémorise un résultat trouvé. */
+static void search_from_current(Nav *nav, const Database *db, const char *needle) {
+    size_t len = strlen(needle);
+    int n = nav_count(nav, db);
+    if (!len || !n) return;
+    for (int k = 1; k <= n; k++) {
+        int i = (nav->sel + k) % n;
+        char name[256];
+        const Node *record = db->lists[nav->kind].items[i];
+        display_label(db, nav->kind, record, name, sizeof name);
+        const char *xref = nav->kind == K_CITA ? record->value : record->xref;
+        const Node *source = nav->kind == K_SRC    ? record
+                             : nav->kind == K_CITA ? db_find(db, record->value)
+                                                   : NULL;
+        if (contains_case_insensitive(name, needle, len) ||
+            (xref && contains_case_insensitive(xref, needle, len)) ||
+            matches_repository(db, source, needle, len)) {
+            if (i != nav->sel) nav_history_push(nav);
+            nav->sel = i;
+            nav->det_sel = nav->det_top = 0;
+            nav->cit_sel = nav->cit_top = 0;
+            nav->focus_detail = 0;
+            return;
+        }
+    }
+}
+
+/* Enregistre needle comme recherche courante puis sélectionne le prochain résultat. */
+void nav_search(Nav *nav, const Database *db, const char *needle) {
+    snprintf(nav->search, sizeof nav->search, "%s", needle);
+    nav_search_next(nav, db);
+}
+
+/* Réutilise le terme de recherche enregistré et avance jusqu'au prochain résultat. */
+void nav_search_next(Nav *nav, const Database *db) {
+    if (*nav->search) search_from_current(nav, db, nav->search);
+}
