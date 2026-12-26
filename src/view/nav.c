@@ -24,7 +24,9 @@ void nav_destroy(Nav *nav) {
     nav->history_count = nav->history_cap = 0;
 }
 
-/* Lit le prochain codepoint UTF-8 à *p et avance *p. Retourne 0 à la fin de la chaîne. */
+/* Lit le prochain codepoint UTF-8 à *p et avance *p. Retourne 0 à la fin de la chaîne.
+   Gère les séquences de 1 à 4 octets (RFC 3629). Les octets d'encodage invalides ou une
+   suite tronquée sont skippés un octet à la fois pour ne pas rester bloqué. */
 static int utf8_next(const char **p) {
     unsigned char b0 = (unsigned char)**p;
     if (!b0) return 0;
@@ -32,16 +34,33 @@ static int utf8_next(const char **p) {
         (*p)++;
         return b0;
     }
+    unsigned int cp;
+    size_t len;
     if ((b0 & 0xE0) == 0xC0) {
-        unsigned char b1 = (unsigned char)(*p)[1];
-        if ((b1 & 0xC0) == 0x80) {
-            *p += 2;
-            return ((b0 & 0x1F) << 6) | (b1 & 0x3F);
-        }
+        len = 2;
+        cp = b0 & 0x1Fu;
+    } else if ((b0 & 0xF0) == 0xE0) {
+        len = 3;
+        cp = b0 & 0x0Fu;
+    } else if ((b0 & 0xF8) == 0xF0) {
+        len = 4;
+        cp = b0 & 0x07u;
+    } else {
+        /* Octet de continuation ou tête invalide : on skip un octet. */
+        (*p)++;
+        return b0;
     }
-    /* Octet d'encodage invalide : on le skip. */
-    (*p)++;
-    return b0;
+    for (size_t i = 1; i < len; i++) {
+        unsigned char b = (unsigned char)(*p)[i];
+        if ((b & 0xC0) != 0x80) {
+            /* Suite invalide ou chaîne tronquée : on avance d'un octet et on le renvoie. */
+            (*p)++;
+            return b0;
+        }
+        cp = (cp << 6) | (b & 0x3Fu);
+    }
+    *p += len;
+    return (int)cp;
 }
 
 /* Normalise un codepoint : minuscule et enlève les accents latins. Retourne le codepoint normalisé. */

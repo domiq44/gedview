@@ -79,7 +79,9 @@ int pedigree_row(const Pedigree *p, int n) { return p->box[n].row; }
 /* Retourne la hauteur calculée par pedigree_layout. */
 int pedigree_lines(const Pedigree *p) { return p->lines; }
 
-/* Déplace la sélection vers la case demandée, ou la conserve si elle n'existe pas. */
+/* Déplace la sélection vers la case demandée, ou la conserve si elle n'existe pas.
+   Numérotation Ahnentafel : les parents de n sont 2n (père) et 2n+1 (mère), l'enfant de n est n/2.
+   Donc PED_CHILD (n/2) descend vers l'enfant et PED_PARENT (2n/2n+1) remonte vers le père ou la mère. */
 int pedigree_move(const Pedigree *p, int n, PedigreeMove move) {
     int first = 1 << pedigree_gen(n), last = (2 * first) - 1;
     switch (move) {

@@ -49,17 +49,23 @@ GedView est une visionneuse GEDCOM en C11 + ncurses compacte, lisible et fonctio
 - `src/i18n/catalog.c` : gère le retour `-1` de `gedview_read_line`.
 - Tests permanents ajoutés : `parse_ignores_short_byte_order_mark_without_crash`, `parse_ignores_two_byte_byte_order_mark_without_crash`, `parse_returns_null_on_allocation_failure`, `nav_pedigree_returns_null_on_allocation_failure`.
 
-### 4. Nommage incohérent des déplacements d’arbre (moyen) — NON CORRIGÉ
+### 4. Nommage incohérent des déplacements d’arbre (moyen) — CORRIGÉ (clarification)
 
-`src/view/pedigree.c:83-90` : `PED_CHILD` retourne `n / 2`, donc le **parent** ; `PED_PARENT` retourne `2n` ou `2n+1`, donc l’**enfant**. L’header `include/gedview/view/pedigree.h:31,54-56` dit au contraire “enfant, père sinon mère”. Le test `pedigree_move_child_goes_back_toward_the_root` (`tests/view/test_pedigree.c:230-245`) documente le comportement réel, mais le nom et le commentaire contredisent l’intention.
+Vérification : la numérotation Ahnentafel fait que les parents de `n` sont `2n` (père) et `2n+1` (mère), et que **l’enfant** de `n` est `n/2`. Le code de `pedigree_move` est donc correct : `PED_CHILD` retourne `n/2` (l’enfant) et `PED_PARENT` retourne `2n`/`2n+1` (le père, puis la mère). Les identifiants `PED_CHILD`/`PED_PARENT` étaient donc justes pour l’Ahnentafel ; l’analyse initiale avait interprété `n/2` comme le parent.
 
-Côté clavier, `src/ui/input.c:49,52` mappe `KEY_LEFT` vers `PED_CHILD` (parent) et `KEY_RIGHT` vers `PED_PARENT` (enfant). Le comportement des flèches est peut-être voulu, mais l’API et la doc sont trompeuses ; un futur ajustement cassera probablement la logique. Correction : renommer en `PED_TO_PARENT`/`PED_TO_CHILD` (ou inverser l’implémentation) et mettre à jour header, tests et doc ; ajouter un test explicite des flèches.
+Correction apportée (clarification plutôt que renommage de code correct) :
+- `src/view/pedigree.c` : commentaire de `pedigree_move` explicitant la numérotation Ahnentafel (« parents de n = 2n/2n+1, enfant de n = n/2 ; PED_CHILD descend, PED_PARENT remonte »).
+- `include/gedview/view/pedigree.h` : commentaire de `pedigree_move` mis à jour avec la même explication.
+- `tests/view/test_pedigree.c` : le test `pedigree_move_child_goes_back_toward_the_root` (nom trompeur, il vérifie que PED_CHILD va vers l’enfant) a été renommé `pedigree_move_child_goes_to_the_child` avec un commentaire exact ; le test `pedigree_move_returns_same_when_target_does_not_exist` avait un commentaire corrigé.
+- Le mapping clavier (`KEY_LEFT`→`PED_CHILD`, `KEY_RIGHT`→`PED_PARENT`) reste inchangé : il est cohérent avec le sens de l’arbre et n’était pas en cause.
 
-### 5. UTF-8 incomplet et buffers de recherche fixes (moyen) — NON CORRIGÉ
+### 5. UTF-8 incomplet et buffers de recherche fixes (moyen) — CORRIGÉ
 
-`src/view/nav.c:28-45` : `utf8_next()` ne gère que les séquences 1 et 2 octets ; les caractères 3/4 octets (CJK, certains symboles, Latin-1 étendu) sont décodés incorrectement. `norm_cp()` ne couvre que le Latin-1 précomposé. `src/view/nav_search.c:16-39` utilise des tableaux `wchar_t[256]` et retombe sur `strncasecmp()` par octet si le texte dépasse la capacité ; ce repli n’est pas UTF-8-safe.
+- `src/view/nav.c` : `utf8_next()` décode désormais toutes les séquences RFC 3629 (1 à 4 octets) au lieu de ne gérer que 1/2 octets ; les suites invalides ou tronquées sont skippées un octet à la fois. Corrige le filtre (`contains_ci`) pour les caractères CJK/emojis.
+- `src/view/nav_search.c` : `contains_case_insensitive()` alloue dynamiquement les buffers large (taille = longueur octet + 1, toujours suffisant) au lieu des tableaux fixes `wchar_t[256]`/`NAV_SEARCH_LEN` ; repli octet par octet conservé en cas d’échec d’allocation ou de UTF-8 invalide.
+- Tests de non-régression ajoutés : `nav_filter_matches_three_and_four_byte_utf8` (filtre avec € 3 octets et emoji 4 octets) et `nav_search_finds_record_with_three_and_four_byte_utf8` (recherche avec € et emoji via `mbsrtowcs`). Les deux passent ; le premier était initially faux à cause d’une hypothèse d’ordre de liste corrigée par recherche de xref.
 
-Conséquence : recherche/filtre et insensibilité à la casse peuvent échouer pour des caractères non Latin-1, même si l’affichage fonctionne. Les tests couvrent `é` (2 octets) et les octets UTF-8 du filtre, mais pas 3/4 octets ni les grands buffers. Correction : décodeur UTF-8 complet ou `mbrtowc`, buffers dynamiques/découpage, tests avec CJK/guillemets typographiques et termes longs.
+Reste hors périmètre de ce correctif : `norm_cp()` ne couvre que le Latin-1 précomposé (les caractères 3/4 octets ne sont pas des lettres accentuées usuelles) ; les buffers sont maintenant dynamiques mais la normalisation Unicode complète (NFD/NFC) n’est pas implémentée.
 
 ### 6. État du filtre, barre d’état et i18n (moyen) — CORRIGÉ
 
@@ -93,10 +99,10 @@ Correction : ajouter les tests de non-régression identifiés, renforcer les ass
 
 1. **P0** : corriger la recherche sur liste filtrée (`nav_search.c`) et le mode arbre/`F`/`Échap` (`input.c`, `screen.c`) — **FAIT** (commits `de23e73`).
 2. **P0** : propager les erreurs d’allocation/lecture dans le parseur et le lecteur de lignes, supprimer la troncature silencieuse `CONC/CONT`, tester l’OOM, corriger le BOM et ajouter le `NULL` check de `nav_pedigree()` — **FAIT** (commit `b94b419`).
-3. **P1** : standardiser le décodage UTF-8 (3/4 octets) et les buffers de recherche ; corriger le nommage `PED_CHILD`/`PED_PARENT` et ses commentaires/tests.
+3. **P1** : standardiser le décodage UTF-8 (3/4 octets) et les buffers de recherche (`utf8_next`, `contains_case_insensitive`) ; clarifier le nommage/commentaires/tests `PED_CHILD`/`PED_PARENT` (identifiants corrects pour Ahnentafel, renommage du test trompeur) — **FAIT** (P1 lot 2).
 4. **P1** : clarifier l’état filtre (brouillon/appliqué), le statut, le comportement d’`Échap`, les chaînes i18n restantes, et aligner README/AGENTS/tests (filtres familles, touches majuscules) — **FAIT** (P1 lot 1).
 5. **P2** : tronquer les libellés d’arbre par largeur d’affichage, éviter les gros objets sur la pile, nettoyer `%%`/direct allocations/CI/media, et renforcer les tests sur les trous de couverture.
 
 ## Conclusion
 
-Le code est propre, bien segmenté et les tests de base sont solides ; les lots P0 et P1 ont été corrigés, éliminant les principaux risques de mauvaise sélection, de perte de données sous OOM, de confusion d’interface en mode arbre, de comportement indéfini sur BOM tronqué et de perte silencieuse de l’état du filtre. Les défauts restant (P2 et quelques P1 non traités) concernent l’UTF-8 étendu, le nommage des déplacements d’arbre, quelques chaînes i18n restantes et des défauts de maintenance. Avec les corrections P2, le projet deviendra pleinement crédible pour une v1.0 grand public ; sans elles, il reste utilisable pour des GEDCOM simples et réguliers, mais fragile sur les fichiers volumineux, les filtres combinés, l’UTF-8 étendu et les parcours d’interface peu couverts.
+Le code est propre, bien segmenté et les tests de base sont solides ; les lots P0 et P1 ont été corrigés, éliminant les principaux risques de mauvaise sélection, de perte de données sous OOM, de confusion d’interface en mode arbre, de comportement indéfini sur BOM tronqué et de perte silencieuse de l’état du filtre. Les défauts restant (P2 et quelques P1 non traités) concernent la normalisation Unicode complète (NFD/NFC), les chaînes i18n résiduelles (footer d’aide codé en dur), quelques défauts de maintenance et la couverture ciblée. Avec les corrections P2, le projet deviendra pleinement crédible pour une v1.0 grand public ; sans elles, il reste utilisable pour des GEDCOM simples et réguliers, mais fragile sur les fichiers volumineux, les filtres combinés et les parcours d’interface peu couverts.

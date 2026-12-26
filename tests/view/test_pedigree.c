@@ -227,8 +227,8 @@ static void pedigree_move_parent_prefers_father_then_mother(void) {
     TEST_ASSERT_EQUAL_INT(3, from_mother);
 }
 
-/* Vérifie que PED_CHILD remonte vers l'enfant et reste sur la racine. */
-static void pedigree_move_child_goes_back_toward_the_root(void) {
+/* Vérifie que PED_CHILD descend vers l'enfant (n/2) et reste sur la racine quand il n'y a pas d'enfant. */
+static void pedigree_move_child_goes_to_the_child(void) {
     // Given
     Database db TL_AUTOCLEAN(db_destroy);
     fx_database(TREE, &db);
@@ -368,7 +368,7 @@ int main(void) {
     RUN_TEST(pedigree_layout_hides_generations_beyond_the_limit);
     RUN_TEST(pedigree_layout_rooted_on_an_ancestor_shows_only_its_lineage);
     RUN_TEST(pedigree_move_parent_prefers_father_then_mother);
-    RUN_TEST(pedigree_move_child_goes_back_toward_the_root);
+    RUN_TEST(pedigree_move_child_goes_to_the_child);
     RUN_TEST(pedigree_move_prev_and_next_stay_within_the_generation);
     RUN_TEST(pedigree_build_stops_at_max_generations);
     RUN_TEST(pedigree_visible_returns_false_for_cases_beyond_shown);

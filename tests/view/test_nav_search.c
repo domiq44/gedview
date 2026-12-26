@@ -222,6 +222,39 @@ static void nav_search_accepts_a_term_longer_than_the_previous_128_byte_limit(vo
     TEST_ASSERT_EQUAL_INT(1, nav.sel);
 }
 
+/* Vérifie que la recherche trouve un enregistrement dont le libellé contient des caractères UTF-8
+   de 3/4 octets (€ et emoji), via le chemin mbsrtowcs. */
+static void nav_search_finds_record_with_three_and_four_byte_utf8(void) {
+    // Given
+    TEST_ASSERT_NOT_NULL(setlocale(LC_CTYPE, "C.UTF-8"));
+    Database db TL_AUTOCLEAN(db_destroy);
+    fx_database("0 @I1@ INDI\n1 NAME €uro😀/TRYSTAN/\n0 @I2@ INDI\n1 NAME Zoe/ALPHA/\n", &db);
+    Nav nav TL_AUTOCLEAN(nav_destroy);
+    nav_init(&nav);
+
+    // Trouve les deux individus par leur xref (indépendant de l'ordre de la liste)
+    const Node *euro = NULL, *zoe = NULL;
+    int zoe_idx = -1;
+    for (int i = 0; i < db.lists[K_INDI].count; i++) {
+        const Node *it = db.lists[K_INDI].items[i];
+        if (strcmp(it->xref, "@I1@") == 0) {
+            euro = it;
+        } else if (strcmp(it->xref, "@I2@") == 0) {
+            zoe = it;
+            zoe_idx = i;
+        }
+    }
+    TEST_ASSERT_NOT_NULL(euro);
+    TEST_ASSERT_NOT_NULL(zoe);
+
+    // When : place la sélection sur Zoe (pas la cible) puis cherche le nom de l'autre individu
+    nav.sel = zoe_idx;
+    nav_search(&nav, &db, "€uro");
+
+    // Then : la sélection passe à l'individu €uro (@I1@)
+    TEST_ASSERT_EQUAL_STRING("@I1@", nav_current(&nav, &db)->xref);
+}
+
 /* Vérifie que la recherche reprend au début après avoir atteint la fin de la liste. */
 static void nav_search_wraps_around_to_the_beginning_of_the_list(void) {
     // Given
@@ -431,6 +464,7 @@ int main(void) {
     RUN_TEST(nav_search_ignores_case);
     RUN_TEST(nav_search_ignores_case_for_utf8_text);
     RUN_TEST(nav_search_accepts_a_term_longer_than_the_previous_128_byte_limit);
+    RUN_TEST(nav_search_finds_record_with_three_and_four_byte_utf8);
     RUN_TEST(nav_search_wraps_around_to_the_beginning_of_the_list);
     RUN_TEST(nav_search_starts_after_the_current_selection);
     RUN_TEST(nav_search_next_advances_and_wraps_with_the_saved_term);

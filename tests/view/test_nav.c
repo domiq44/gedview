@@ -458,6 +458,53 @@ static void nav_filter_matches_case_and_accent_insensitive(void) {
     TEST_ASSERT_TRUE(nav_filter_matches(&nav, &db, i1));
 }
 
+/* Vérifie que le filtre matche un caractère UTF-8 de 3 octets (euro) et de 4 octets (emoji). */
+static void nav_filter_matches_three_and_four_byte_utf8(void) {
+    // Given
+    Database db TL_AUTOCLEAN(db_destroy);
+    fx_database("0 @I1@ INDI\n1 NAME €uro/TRYSTAN/\n"
+                "0 @I2@ INDI\n1 NAME Zoe/ALPHA/\n1 NOTE 😀emoji\n",
+                &db);
+    Nav nav TL_AUTOCLEAN(nav_destroy);
+    nav_init(&nav);
+
+    // When : filtre sur le caractère de 3 octets dans le nom
+    nav.filter_panel = 1;
+    strncpy(nav.filter[0].tag, "NAME", sizeof(nav.filter[0].tag) - 1);
+    nav.filter[0].tag[sizeof(nav.filter[0].tag) - 1] = '\0';
+    strncpy(nav.filter[0].value, "uro", sizeof(nav.filter[0].value) - 1);
+    nav.filter[0].value[sizeof(nav.filter[0].value) - 1] = '\0';
+    nav.filter_count = 1;
+    nav_filter_apply(&nav);
+
+    // Trouve les deux individus par leur xref (indépendant de l'ordre de la liste).
+    const Node *euro = NULL, *zoe = NULL;
+    for (int i = 0; i < db.lists[K_INDI].count; i++) {
+        const Node *it = db.lists[K_INDI].items[i];
+        if (strcmp(it->xref, "@I1@") == 0)
+            euro = it;
+        else if (strcmp(it->xref, "@I2@") == 0)
+            zoe = it;
+    }
+
+    // Then : l'individu au nom €uro matche le filtre TRYSTAN, l'autre non
+    TEST_ASSERT_NOT_NULL(euro);
+    TEST_ASSERT_NOT_NULL(zoe);
+    TEST_ASSERT_TRUE(nav_filter_matches(&nav, &db, euro));
+    TEST_ASSERT_FALSE(nav_filter_matches(&nav, &db, zoe));
+
+    // When : filtre sur la note contenant l'emoji de 4 octets (sur l'autre individu)
+    strncpy(nav.filter[0].tag, "NOTE", sizeof(nav.filter[0].tag) - 1);
+    nav.filter[0].tag[sizeof(nav.filter[0].tag) - 1] = '\0';
+    strncpy(nav.filter[0].value, "emoji", sizeof(nav.filter[0].value) - 1);
+    nav.filter[0].value[sizeof(nav.filter[0].value) - 1] = '\0';
+    nav_filter_apply(&nav);
+
+    // Then : l'individu avec l'emoji matche, l'autre non
+    TEST_ASSERT_TRUE(nav_filter_matches(&nav, &db, zoe));
+    TEST_ASSERT_FALSE(nav_filter_matches(&nav, &db, euro));
+}
+
 /* Vérifie que le panneau de filtre n'apparaît pas pour une vue autre que les individus. */
 static void nav_filter_toggle_only_for_individuals(void) {
     // Given
@@ -690,6 +737,7 @@ int main(void) {
     RUN_TEST(nav_filter_matches_spouse_reverse);
     RUN_TEST(nav_filter_matches_accent_insensitive);
     RUN_TEST(nav_filter_matches_case_and_accent_insensitive);
+    RUN_TEST(nav_filter_matches_three_and_four_byte_utf8);
     RUN_TEST(nav_filter_toggle_only_for_individuals);
     RUN_TEST(nav_filter_stays_applied_after_closing_panel);
     RUN_TEST(nav_filter_toggle_preserves_state_on_reopen);

@@ -13,30 +13,52 @@
 #include "gedview/core/records.h"
 #include "gedview/view/label.h"
 
-/* Recherche needle dans text sans casse, en Unicode si les deux chaînes sont convertibles. */
+/* Recherche needle dans text sans casse, en Unicode si les deux chaînes sont convertibles.
+   Les buffers large sont alloués dynamiquement (taille = longueur octet + 1), ce qui est
+   toujours suffisant car chaque caractère large provient d'au moins un octet UTF-8. */
 static int contains_case_insensitive(const char *text, const char *needle, size_t byte_len) {
 #ifdef _WIN32
     /* Sur Windows, forcer la locale UTF-8 pour que mbsrtowcs fonctionne avec les accents. */
     if (!setlocale(LC_CTYPE, ".UTF-8")) setlocale(LC_CTYPE, "");
 #endif
-    wchar_t wide_text[256] = {0}, wide_needle[NAV_SEARCH_LEN] = {0};
+    size_t text_cap = strlen(text) + 1;
+    size_t needle_cap = strlen(needle) + 1;
+    wchar_t *wide_text = gedview_malloc(text_cap * sizeof *wide_text);
+    wchar_t *wide_needle = gedview_malloc(needle_cap * sizeof *wide_needle);
+    if (!wide_text || !wide_needle) {
+        gedview_free(wide_text);
+        gedview_free(wide_needle);
+        /* OOM : repli sur la comparaison octet par octet. */
+        for (const char *q = text; *q; q++)
+            if (!strncasecmp(q, needle, byte_len)) return 1;
+        return 0;
+    }
     const char *text_src = text, *needle_src = needle;
-    mbstate_t state = {0};
-    size_t text_len = mbsrtowcs(wide_text, &text_src, sizeof wide_text / sizeof *wide_text, &state);
-    size_t needle_len = mbsrtowcs(wide_needle, &needle_src, sizeof wide_needle / sizeof *wide_needle, &state);
-    if (text_len != (size_t)-1 && text_len < sizeof wide_text / sizeof *wide_text &&
-        needle_len != (size_t)-1 && needle_len < sizeof wide_needle / sizeof *wide_needle) {
+    mbstate_t state_text = {0}, state_needle = {0};
+    size_t text_len = mbsrtowcs(wide_text, &text_src, text_cap, &state_text);
+    size_t needle_len = mbsrtowcs(wide_needle, &needle_src, needle_cap, &state_needle);
+    int result = 0;
+    if (text_len != (size_t)-1 && needle_len != (size_t)-1) {
         for (size_t i = 0; i + needle_len <= text_len; i++) {
             size_t j = 0;
             while (j < needle_len && towlower(wide_text[i + j]) == towlower(wide_needle[j]))
                 j++;
-            if (j == needle_len) return 1;
+            if (j == needle_len) {
+                result = 1;
+                break;
+            }
         }
-        return 0;
+    } else {
+        /* Conversion échouée (UTF-8 invalide) : repli octet par octet. */
+        for (const char *q = text; *q; q++)
+            if (!strncasecmp(q, needle, byte_len)) {
+                result = 1;
+                break;
+            }
     }
-    for (const char *q = text; *q; q++)
-        if (!strncasecmp(q, needle, byte_len)) return 1;
-    return 0;
+    gedview_free(wide_text);
+    gedview_free(wide_needle);
+    return result;
 }
 
 /* Cherche needle dans les références REPO et les libellés des dépôts d'une source. */

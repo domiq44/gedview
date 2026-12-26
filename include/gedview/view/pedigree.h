@@ -51,8 +51,9 @@ int pedigree_row(const Pedigree *p, int n);
 /* Retourne la hauteur totale en lignes de la disposition courante. */
 int pedigree_lines(const Pedigree *p);
 
-/* Retourne la case atteinte depuis n selon move (enfant, père sinon mère, voisin précédent/suivant de la même
-   génération), ou n si aucun déplacement n'est possible. */
+/* Retourne la case atteinte depuis n selon move, ou n si aucun déplacement n'est possible.
+   Numérotation Ahnentafel : les parents de n sont 2n (père) et 2n+1 (mère), l'enfant de n est n/2.
+   PED_CHILD descend donc vers l'enfant (n/2) et PED_PARENT remonte vers le père ou la mère (2n/2n+1). */
 int pedigree_move(const Pedigree *p, int n, PedigreeMove move);
 
 #endif
