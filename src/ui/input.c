@@ -73,7 +73,9 @@ static int handle_tree_key(int key, const Database *db, Nav *nav, const InputHoo
     case KEY_END:
     case KEY_F(3):
     case 'g':
-        return 1; /* actions de liste sans objet dans l'arbre */
+    case 'F':
+    case 'x':
+        return 1; /* actions de liste sans objet dans l'arbre (le filtre n'est pas rendu ici) */
     default:
         return 0;
     }
@@ -123,6 +125,7 @@ int input_handle_key(int key, const Database *db, Nav *nav, const Detail *d, con
     switch (key) {
     case 'A':
         treenav_toggle(nav, db);
+        nav_filter_close(nav);
         break;
     case 'F':
         nav_filter_toggle(nav, db);
@@ -133,6 +136,7 @@ int input_handle_key(int key, const Database *db, Nav *nav, const Detail *d, con
     case 27:
         if (nav->tree) {
             treenav_toggle(nav, db);
+            nav_filter_close(nav);
         } else if (nav->focus_detail) {
             nav_toggle_focus(nav);
         } else {

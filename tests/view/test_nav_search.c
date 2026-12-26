@@ -19,6 +19,22 @@ static const char *REPO_TREE = "0 @I1@ INDI\n1 NAME Amy/ALPHA/\n1 SOUR @S1@\n"
                                "0 @S2@ SOUR\n1 TITL Beta source\n1 REPO @R2@\n"
                                "0 @R1@ REPO\n1 NAME Archives Nord\n0 @R2@ REPO\n1 NAME Mairie\n";
 
+/* Individus dont les notes filtrent I2 et I3 mais pas I1. */
+static const char *FILTERED_TREE = "0 @I1@ INDI\n1 NAME Alice/ALPHA/\n1 NOTE alpha\n"
+                                   "0 @I2@ INDI\n1 NAME Bob/BRAVO/\n1 NOTE hello\n"
+                                   "0 @I3@ INDI\n1 NAME Carol/CHARLIE/\n1 NOTE hello world\n";
+
+/* Applique le filtre NOTE=value sur la liste courante. */
+static void apply_note_filter(Nav *nav, const char *value) {
+    nav->filter_panel = 1;
+    strncpy(nav->filter[0].tag, "NOTE", sizeof nav->filter[0].tag - 1);
+    nav->filter[0].tag[sizeof nav->filter[0].tag - 1] = '\0';
+    strncpy(nav->filter[0].value, value, sizeof nav->filter[0].value - 1);
+    nav->filter[0].value[sizeof nav->filter[0].value - 1] = '\0';
+    nav->filter_count = 1;
+    nav_filter_apply(nav);
+}
+
 /* --- nav_search --- */
 
 /* Vérifie que la recherche sélectionne le prochain libellé contenant le texte demandé. */
@@ -342,6 +358,66 @@ static void nav_search_resets_the_detail_position_on_a_match(void) {
     TEST_ASSERT_EQUAL_INT(0, nav.det_top);
 }
 
+/* Vérifie qu'une recherche dans une liste filtrée ignore les enregistrements exclus. */
+static void nav_search_uses_filtered_indices(void) {
+    // Given
+    Database db TL_AUTOCLEAN(db_destroy);
+    fx_database(FILTERED_TREE, &db);
+    Nav nav TL_AUTOCLEAN(nav_destroy);
+    nav_init(&nav);
+    apply_note_filter(&nav, "hello");
+
+    // Then : le filtre garde Bob (I2) et Carol (I3), Alice (I1) est exclue
+    TEST_ASSERT_EQUAL_INT(2, nav_count(&nav, &db));
+    TEST_ASSERT_EQUAL_STRING("@I2@", nav_current(&nav, &db)->xref);
+
+    // When : chercher "carol" sélectionne le deuxième élément filtré
+    nav_search(&nav, &db, "carol");
+
+    // Then : le résultat est dans la liste filtrée, pas Alice qui est exclue
+    TEST_ASSERT_EQUAL_INT(1, nav.sel);
+    TEST_ASSERT_EQUAL_STRING("@I3@", nav_current(&nav, &db)->xref);
+}
+
+/* Vérifie qu'une recherche dans une liste filtrée boucle entre les éléments filtrés. */
+static void nav_search_wraps_within_filtered_list(void) {
+    // Given
+    Database db TL_AUTOCLEAN(db_destroy);
+    fx_database(FILTERED_TREE, &db);
+    Nav nav TL_AUTOCLEAN(nav_destroy);
+    nav_init(&nav);
+    apply_note_filter(&nav, "hello");
+    nav.sel = 1;
+
+    // Then : Carol (I3) est sélectionné
+    TEST_ASSERT_EQUAL_STRING("@I3@", nav_current(&nav, &db)->xref);
+
+    // When : chercher "brav" revient à Bob (I2) en bouclant
+    nav_search(&nav, &db, "brav");
+
+    // Then
+    TEST_ASSERT_EQUAL_INT(0, nav.sel);
+    TEST_ASSERT_EQUAL_STRING("@I2@", nav_current(&nav, &db)->xref);
+}
+
+/* Vérifie qu'une recherche sans résultat dans une liste filtrée conserve la sélection. */
+static void nav_search_keeps_the_selection_when_nothing_matches_with_filter(void) {
+    // Given
+    Database db TL_AUTOCLEAN(db_destroy);
+    fx_database(FILTERED_TREE, &db);
+    Nav nav TL_AUTOCLEAN(nav_destroy);
+    nav_init(&nav);
+    apply_note_filter(&nav, "hello");
+    nav.sel = 1;
+
+    // When
+    nav_search(&nav, &db, "zzz");
+
+    // Then
+    TEST_ASSERT_EQUAL_INT(1, nav.sel);
+    TEST_ASSERT_EQUAL_STRING("@I3@", nav_current(&nav, &db)->xref);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(nav_search_selects_the_next_item_whose_label_contains_the_text);
@@ -363,5 +439,8 @@ int main(void) {
     RUN_TEST(nav_search_on_an_empty_list_does_nothing);
     RUN_TEST(nav_search_searches_the_labels_of_the_displayed_kind);
     RUN_TEST(nav_search_resets_the_detail_position_on_a_match);
+    RUN_TEST(nav_search_uses_filtered_indices);
+    RUN_TEST(nav_search_wraps_within_filtered_list);
+    RUN_TEST(nav_search_keeps_the_selection_when_nothing_matches_with_filter);
     return UNITY_END();
 }

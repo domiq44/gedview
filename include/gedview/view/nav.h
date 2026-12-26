@@ -71,6 +71,10 @@ const Node *nav_current(const Nav *nav, const Database *db);
 /* Retourne l'élément d'index i dans la liste filtrée (ou NULL si absent ou hors limites). */
 const Node *nav_nth(const Nav *nav, const Database *db, int i);
 
+/* Remplit out avec les index bruts des éléments filtrés, dans l'ordre de la liste brute.
+   Retourne le nombre d'éléments écrits, au plus max. */
+int nav_filtered_raw_indices(const Nav *nav, const Database *db, int *out, int max);
+
 /* Retourne la citation sélectionnée (focus == 2, kind == K_SRC), ou NULL si aucune. */
 const Node *nav_cit_current(const Nav *nav, const Database *db);
 

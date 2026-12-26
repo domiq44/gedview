@@ -169,7 +169,7 @@ int nav_filter_matches(const Nav *nav, const Database *db, const Node *rec) {
 
 /* Retourne l'index dans la liste brute du i-ième élément qui passe le filtre,
    ou -1 s'il n'y en a pas assez. Retourne i tel quel s'il n'y a pas de filtre appliqué. */
-static int filtered_index(const Nav *nav, const Database *db, int i) {
+int nav_filtered_index(const Nav *nav, const Database *db, int i) {
     if (!nav->filter_applied || (nav->kind != K_INDI && nav->kind != K_FAM)) return i;
     const RecordList *list = &db->lists[nav->kind];
     int found = 0;
@@ -181,6 +181,21 @@ static int filtered_index(const Nav *nav, const Database *db, int i) {
         }
     }
     return -1;
+}
+
+/* Remplit out avec les index bruts des éléments filtrés, dans l'ordre de la liste brute.
+   Retourne le nombre d'éléments écrits, au plus max. */
+int nav_filtered_raw_indices(const Nav *nav, const Database *db, int *out, int max) {
+    const RecordList *list = &db->lists[nav->kind];
+    int count = 0;
+    if (!nav->filter_applied || (nav->kind != K_INDI && nav->kind != K_FAM)) {
+        for (; count < max && count < list->count; count++)
+            out[count] = count;
+        return count;
+    }
+    for (int j = 0; j < list->count && count < max; j++)
+        if (nav_filter_matches(nav, db, list->items[j])) out[count++] = j;
+    return count;
 }
 
 /* Retourne la taille de la liste sélectionnée dans nav (en tenant compte du filtre appliqué). */
@@ -198,13 +213,13 @@ const Node *nav_current(const Nav *nav, const Database *db) {
     int n = nav_count(nav, db);
     if (!n) return NULL;
     int sel = nav->sel < n ? nav->sel : n - 1;
-    int raw = filtered_index(nav, db, sel);
+    int raw = nav_filtered_index(nav, db, sel);
     return raw < 0 ? NULL : db->lists[nav->kind].items[raw];
 }
 
 /* Retourne l'élément d'index i dans la liste filtrée (ou NULL si absent ou hors limites). */
 const Node *nav_nth(const Nav *nav, const Database *db, int i) {
-    int raw = filtered_index(nav, db, i);
+    int raw = nav_filtered_index(nav, db, i);
     return raw < 0 ? NULL : db->lists[nav->kind].items[raw];
 }
 

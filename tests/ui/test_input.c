@@ -651,6 +651,44 @@ static void input_view_key_closes_the_tree(void) {
     TEST_ASSERT_EQUAL_INT(K_FAM, nav.kind);
 }
 
+/* Vérifie que la touche F est ignorée en mode arbre (pas de panneau de filtre invisible). */
+static void input_tree_f_key_is_ignored(void) {
+    // Given
+    reset_doubles();
+    Database db TL_AUTOCLEAN(db_destroy);
+    fx_database(ANCESTRY, &db);
+    Nav nav TL_AUTOCLEAN(nav_destroy);
+    nav_init(&nav);
+    Detail d = {0};
+    press('A', &db, &nav, &d);
+
+    // When
+    press('F', &db, &nav, &d);
+
+    // Then
+    TEST_ASSERT_EQUAL_INT(1, nav.tree);
+    TEST_ASSERT_EQUAL_INT(0, nav.filter_panel);
+}
+
+/* Vérifie que Échap ferme l'arbre d'ascendance. */
+static void input_escape_key_closes_the_ancestor_tree(void) {
+    // Given
+    reset_doubles();
+    Database db TL_AUTOCLEAN(db_destroy);
+    fx_database(ANCESTRY, &db);
+    Nav nav TL_AUTOCLEAN(nav_destroy);
+    nav_init(&nav);
+    Detail d = {0};
+    press('A', &db, &nav, &d);
+
+    // When
+    press(27, &db, &nav, &d);
+
+    // Then
+    TEST_ASSERT_EQUAL_INT(0, nav.tree);
+    TEST_ASSERT_EQUAL_INT(0, nav.filter_panel);
+}
+
 /* Alice (I1) a deux enfants : Bob (I2) et Carol (I3). */
 static const char *CHILDREN = "0 @I1@ INDI\n1 NAME Alice/ALPHA/\n1 FAMS @F1@\n"
                               "0 @I2@ INDI\n1 NAME Bob/BRAVO/\n1 FAMC @F1@\n"
@@ -849,6 +887,8 @@ int main(void) {
     RUN_TEST(input_tree_mouse_click_outside_a_box_changes_nothing);
     RUN_TEST(input_tree_ignores_list_navigation_keys);
     RUN_TEST(input_view_key_closes_the_tree);
+    RUN_TEST(input_tree_f_key_is_ignored);
+    RUN_TEST(input_escape_key_closes_the_ancestor_tree);
     RUN_TEST(input_quit_keys_ask_the_program_to_stop);
     RUN_TEST(input_unknown_key_changes_nothing_and_keeps_running);
     RUN_TEST(input_view_key_switches_to_the_matching_list);

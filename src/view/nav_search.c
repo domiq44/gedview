@@ -8,6 +8,7 @@
 #include <wchar.h>
 #include <wctype.h>
 
+#include "gedview/core/alloc.h"
 #include "gedview/core/database.h"
 #include "gedview/core/records.h"
 #include "gedview/view/label.h"
@@ -53,31 +54,48 @@ static int matches_repository(const Database *db, const Node *source, const char
     return 0;
 }
 
-/* Parcourt cycliquement la liste après la sélection courante et mémorise un résultat trouvé. */
+/* Cherche needle dans l'enregistrement : libellé, XREF et dépôt pour les sources/citations. */
+static int record_matches(const Nav *nav, const Database *db, const Node *record, const char *needle,
+                          size_t len) {
+    char name[256];
+    display_label(db, nav->kind, record, name, sizeof name);
+    const char *xref = nav->kind == K_CITA ? record->value : record->xref;
+    const Node *source = nav->kind == K_SRC    ? record
+                         : nav->kind == K_CITA ? db_find(db, record->value)
+                                               : NULL;
+    return contains_case_insensitive(name, needle, len) ||
+           (xref && contains_case_insensitive(xref, needle, len)) ||
+           matches_repository(db, source, needle, len);
+}
+
+/* Parcourt la liste filtrée après la sélection courante et mémorise un résultat trouvé. */
 static void search_from_current(Nav *nav, const Database *db, const char *needle) {
     size_t len = strlen(needle);
     int n = nav_count(nav, db);
     if (!len || !n) return;
-    for (int k = 1; k <= n; k++) {
-        int i = (nav->sel + k) % n;
-        char name[256];
-        const Node *record = db->lists[nav->kind].items[i];
-        display_label(db, nav->kind, record, name, sizeof name);
-        const char *xref = nav->kind == K_CITA ? record->value : record->xref;
-        const Node *source = nav->kind == K_SRC    ? record
-                             : nav->kind == K_CITA ? db_find(db, record->value)
-                                                   : NULL;
-        if (contains_case_insensitive(name, needle, len) ||
-            (xref && contains_case_insensitive(xref, needle, len)) ||
-            matches_repository(db, source, needle, len)) {
-            if (i != nav->sel) nav_history_push(nav);
-            nav->sel = i;
-            nav->det_sel = nav->det_top = 0;
-            nav->cit_sel = nav->cit_top = 0;
-            nav->focus_detail = 0;
-            return;
-        }
+    int *raw = gedview_calloc((size_t)n, sizeof *raw);
+    if (!raw) return; /* OOM : on ne change pas la sélection plutôt que d'en choisir une au hasard */
+    int count = nav_filtered_raw_indices(nav, db, raw, n);
+    if (count != n) {
+        gedview_free(raw);
+        return;
     }
+    int current = nav->sel;
+    if (current < 0 || current >= n) current = n - 1;
+    int start = (current + 1) % n;
+    for (int k = 0; k < n - 1; k++) {
+        int filtered = (start + k) % n;
+        const Node *record = db->lists[nav->kind].items[raw[filtered]];
+        if (!record_matches(nav, db, record, needle, len)) continue;
+        if (filtered != current) nav_history_push(nav);
+        nav->sel = filtered;
+        nav->det_sel = nav->det_top = 0;
+        nav->cit_sel = nav->cit_top = 0;
+        nav->focus_detail = 0;
+        gedview_free(raw);
+        return;
+    }
+    gedview_free(raw);
 }
 
 /* Enregistre needle comme recherche courante puis sélectionne le prochain résultat. */
