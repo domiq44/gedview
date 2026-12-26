@@ -26,7 +26,7 @@ void draw_list(const ScreenCtx *ctx, const Database *db, const Nav *nav) {
     if (nav->filter_applied && (nav->kind == K_INDI || nav->kind == K_FAM)) {
         int cy, cx;
         getyx(ctx->list_win, cy, cx);
-        screen_add_utf8_str(ctx->list_win, cy, cx, " (filtré)");
+        screen_add_utf8_str(ctx->list_win, cy, cx, T(S_LIST_FILTERED));
     }
     /* Indicateur de page : page courante / nombre de pages. */
     int rows = h - 2;

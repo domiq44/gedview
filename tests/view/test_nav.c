@@ -490,6 +490,29 @@ static void nav_filter_stays_applied_after_closing_panel(void) {
     TEST_ASSERT_EQUAL_INT(2, nav_count(&nav, &db));
 }
 
+/* Vérifie que rouvrir le panneau de filtre conserve les valeurs et l'état appliqué. */
+static void nav_filter_toggle_preserves_state_on_reopen(void) {
+    // Given
+    Database db TL_AUTOCLEAN(db_destroy);
+    fx_database(TREE_FILTER, &db);
+    Nav nav TL_AUTOCLEAN(nav_destroy);
+    nav_init(&nav);
+    set_filter_note(&nav, "hello");
+    TEST_ASSERT_EQUAL_INT(1, nav.filter_applied);
+
+    // When : fermer puis rouvrir le panneau de filtre
+    nav_filter_close(&nav);
+    nav_filter_toggle(&nav, &db);
+
+    // Then : les valeurs du filtre et l'état appliqué sont conservés
+    TEST_ASSERT_EQUAL_INT(1, nav.filter_panel);
+    TEST_ASSERT_EQUAL_INT(1, nav.filter_applied);
+    TEST_ASSERT_EQUAL_INT(1, nav.filter_count);
+    TEST_ASSERT_EQUAL_STRING("NOTE", nav.filter[0].tag);
+    TEST_ASSERT_EQUAL_STRING("hello", nav.filter[0].value);
+    TEST_ASSERT_EQUAL_INT(2, nav_count(&nav, &db));
+}
+
 /* Vérifie que le filtre réduit le compteur et nav_nth aux éléments correspondants. */
 static void nav_count_and_nth_respect_the_filter(void) {
     // Given
@@ -669,6 +692,7 @@ int main(void) {
     RUN_TEST(nav_filter_matches_case_and_accent_insensitive);
     RUN_TEST(nav_filter_toggle_only_for_individuals);
     RUN_TEST(nav_filter_stays_applied_after_closing_panel);
+    RUN_TEST(nav_filter_toggle_preserves_state_on_reopen);
     RUN_TEST(nav_count_and_nth_respect_the_filter);
     RUN_TEST(nav_nth_returns_null_out_of_bounds_with_filter);
     RUN_TEST(nav_filter_input_appends_and_backspaces);

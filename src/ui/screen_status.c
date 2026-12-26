@@ -43,7 +43,7 @@ void draw_status(const ScreenCtx *ctx, int tree, const Nav *nav, const char *ged
     int status_id;
     if (tree) {
         status_id = S_STATUS_TREE;
-    } else if (nav && nav->filter_panel) {
+    } else if (nav && nav->filter_applied) {
         status_id = S_STATUS_FILTER;
     } else {
         status_id = S_STATUS;

@@ -19,7 +19,7 @@ void draw_citations(const ScreenCtx *ctx, const Database *db, const Nav *nav) {
     if (ctx->colors_enabled) wattron(ctx->cit_win, COLOR_PAIR(SCREEN_PAIR_TITLE) | A_BOLD);
     int total = nav_cit_count(nav, db);
     int sel = total > 0 ? nav->cit_sel + 1 : 0;
-    screen_print_utf8(ctx->cit_win, 0, 2, "Citations (%d/%d)", sel, total);
+    screen_print_utf8(ctx->cit_win, 0, 2, T(S_T_CITA), sel, total);
     if (nav->focus_detail == 2) {
         int cy, cx;
         getyx(ctx->cit_win, cy, cx);
@@ -44,7 +44,7 @@ void draw_citations(const ScreenCtx *ctx, const Database *db, const Nav *nav) {
             if (page && *page) {
                 size_t used = strlen(line);
                 size_t avail = sizeof line - used - 1;
-                if (avail > 7) snprintf(line + used, avail, " (PAGE %s)", page);
+                if (avail > 7) snprintf(line + used, avail, T(S_CITA_PAGE), page);
             }
             if (selected) {
                 if (ctx->colors_enabled)

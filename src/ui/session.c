@@ -12,8 +12,7 @@ int session_load(const char *gedcom_path, Node **root_out, Database *db, size_t 
     Node *root = gedcom_parse_with_warnings(gedcom_path, &ignored_lines);
     if (!root) return 0;
     if (!db_build(db, root)) {
-        fprintf(stderr, "gedview: %s: unable to build database (duplicate XREF or out of memory)\n",
-                gedcom_path);
+        fprintf(stderr, "gedview: %s: %s\n", gedcom_path, T(S_ERR_DB_BUILD));
         db_destroy(db);
         gedcom_free(root);
         return 0;

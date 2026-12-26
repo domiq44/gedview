@@ -64,7 +64,7 @@ static void draw_filter_shows_title(void) {
     // Then
     const char *line = ncurses_stub_window_line(win, 0);
     TEST_ASSERT_NOT_NULL(line);
-    TEST_ASSERT_TRUE(strstr(line, "Filtre") != NULL);
+    TEST_ASSERT_TRUE(strstr(line, "Filter") != NULL);
 
     delwin(win);
     finish_test(&ctx);
@@ -128,7 +128,7 @@ static void draw_filter_shows_filter_button(void) {
     int found_button = 0;
     for (int y = 1; y < 24; y++) {
         const char *line = ncurses_stub_window_line(win, y);
-        if (line && strstr(line, "Filtrer") != NULL) {
+        if (line && strstr(line, "Filter") != NULL) {
             found_button = 1;
             break;
         }

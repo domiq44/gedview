@@ -184,10 +184,10 @@ static void draw_list_shows_filtered_indicator_when_filter_applied(void) {
     // When
     draw_list(&ctx, &db, &nav);
 
-    // Then : le marqueur "(filtré)" est ajoute a la ligne de titre
+    // Then : le marqueur de filtre est ajoute a la ligne de titre
     const char *line = ncurses_stub_window_line(win, 0);
     TEST_ASSERT_NOT_NULL(line);
-    TEST_ASSERT_TRUE(strstr(line, "filtr") != NULL);
+    TEST_ASSERT_TRUE(strstr(line, "filter") != NULL);
 
     delwin(win);
     finish_test(&ctx);

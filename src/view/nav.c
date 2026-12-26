@@ -318,18 +318,17 @@ void nav_filter_build_fields_from_record(Nav *nav, const Node *rec) {
 }
 
 /* Affiche ou masque le panneau de filtre (vue Individus uniquement).
-   Quand il apparaît, construit un champ par tag enfant direct du premier individu de la liste,
-   avec le curseur sur la valeur du premier champ. Le filtre n'est pas encore appliqué. */
+   Quand il apparaît, conserve les champs et valeurs existants (filtre brouillon ou appliqué).
+   Si le panneau était jamais utilisé (filter_count == 0), construit un champ par tag enfant
+   direct du premier individu de la liste, avec le curseur sur la valeur du premier champ. */
 void nav_filter_toggle(Nav *nav, const Database *db) {
     if (nav->kind != K_INDI && nav->kind != K_FAM) return;
     nav->filter_panel = !nav->filter_panel;
-    if (nav->filter_panel) {
-        nav->filter_count = 0;
+    if (nav->filter_panel && nav->filter_count == 0) {
         nav->sel = nav->top = 0;
-        nav->filter_applied = 0;
         nav->filter_field_sel = 0;
         nav->filter_edit_value = 1;
-        if (!nav->filter_count && db && db->lists[nav->kind].count > 0) {
+        if (db && db->lists[nav->kind].count > 0) {
             nav_filter_build_fields_from_record(nav, db->lists[nav->kind].items[0]);
             if (nav->filter_count == 0) {
                 /* Aucun enfant : un champ NAME par défaut. */

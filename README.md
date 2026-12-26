@@ -32,7 +32,7 @@ La vue Sources propose un panneau Citations et l'arbre d'ascendance s'affiche av
 - Panneau de détail avec liens cliquables entre enregistrements (conjoints, enfants, sources, dépôts…).
 - Ouverture avec `xdg-open` des URL HTTP(S) dans les notes et des PDF/images des médias.
 - Recherche par libellé ou XREF dans la liste affichée.
-- Filtre sur les individus (nom, sexe, notes, conjoint…), sensible à la casse et aux accents, avec support UTF-8.
+- Filtre sur les individus (nom, sexe, notes, conjoint…) et sur les familles (noms des époux…), sensible à la casse et aux accents, avec support UTF-8.
 - Interface multilingue (en, fr, es, de, it, pt), changement de langue à la volée.
 - Reprise de la dernière session par fichier GEDCOM.
 - Redimensionnement du terminal pris en charge.
@@ -94,7 +94,7 @@ cmake --build build --target uninstall-velocitty
 | `Backspace` | revenir à l'étape de navigation précédente |
 | `Esc` | fermer le détail / revenir à la liste / fermer l'arbre |
 | `G` | aller au dernier élément de la liste |
-| `F` | vue Individus : affiche/masque le panneau de filtre |
+| `F` | vue Individus ou Familles : affiche/masque le panneau de filtre |
 | `A` | affiche/masque l'arbre d'ascendance |
 | `/` | rechercher dans la liste (caractères accentués supportés) |
 | `↑`/`↓` ou `k`/`j` | dans le panneau filtre : champ précédent/suivant |
@@ -107,7 +107,7 @@ cmake --build build --target uninstall-velocitty
 | `h` ou `F1` | aide |
 | `q` | quitter |
 
-Les lettres sont case-sensitive : seules les minuscules déclenchent une commande.
+Les lettres sont case-sensitive : les commandes sont en minuscules sauf `A`, `F`, `G`, `/` qui sont en majuscules.
 
 La liste complète des touches est dans [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
