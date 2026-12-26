@@ -219,9 +219,48 @@ static void treeview_pick_consults_getmouse_when_click_pending(void) {
     finish_test(&ctx);
 }
 
+/* Vérifie qu'un nom trop long est tronqué à la largeur de la case et ne déborde pas de la fenêtre. */
+static void treeview_draw_tronque_les_labels_longs(void) {
+    // Given
+    char surname[64], prefix[24], fixture[128];
+    memset(surname, 'Z', 40);
+    surname[40] = 0;
+    memset(prefix, 'Z', 20);
+    prefix[20] = 0;
+    snprintf(fixture, sizeof fixture, "0 @I1@ INDI\n1 NAME %s/ZZZ/\n", surname);
+    ScreenCtx ctx = {0};
+    init_test(&ctx);
+    Database db TL_AUTOCLEAN(db_destroy);
+    fx_database(fixture, &db);
+    Nav nav;
+    nav_init(&nav);
+    nav.tree = 1;
+    nav.tree_sel = 1;
+
+    // When
+    WINDOW *win = newwin(24, 80, 0, 0);
+    treeview_draw(&ctx, win, &db, &nav);
+
+    // Then : le nom complet (40 Z) n'est pas dessiné, un préfixe de 20 Z l'est (troncature à la case)
+    int full_seen = 0, prefix_seen = 0;
+    for (int y = 0; y < 24; y++) {
+        const char *line = ncurses_stub_window_line(win, y);
+        if (!line) continue;
+        if (strstr(line, surname) != NULL) full_seen = 1;
+        if (strstr(line, prefix) != NULL) prefix_seen = 1;
+    }
+    TEST_ASSERT_EQUAL_INT(0, full_seen);
+    TEST_ASSERT_TRUE_MESSAGE(prefix_seen, "préfixe du label absent : troncature non appliquée");
+
+    delwin(win);
+    nav_destroy(&nav);
+    finish_test(&ctx);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(treeview_draw_does_not_crash_on_simple_tree);
+    RUN_TEST(treeview_draw_tronque_les_labels_longs);
     RUN_TEST(treeview_draw_menu_does_not_crash_with_children_menu);
     RUN_TEST(treeview_draw_menu_does_not_crash_with_relatives_menu);
     RUN_TEST(treeview_draw_menu_does_not_crash_on_narrow_terminal);

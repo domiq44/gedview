@@ -66,7 +66,7 @@ static const struct {
     [S_FILTER_BTN] = {"FILTER_BTN", 0},
     [S_LIST_FILTERED] = {"LIST_FILTERED", 0},
     [S_CITA_PAGE] = {"CITA_PAGE", 's'},
-    [S_ERR_DB_BUILD] = {"ERR_DB_BUILD", 's'},
+    [S_ERR_DB_BUILD] = {"ERR_DB_BUILD", 0},
     [S_T_TREE] = {"T_TREE", 0},
     [S_STATUS_TREE] = {"STATUS_TREE", 0},
     [S_STATUS_FILTER] = {"STATUS_FILTER", 0},

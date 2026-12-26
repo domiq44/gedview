@@ -9,6 +9,7 @@
 
 #include "gedview/ui/screen.h"
 #include "gedview/ui/platform.h"
+#include "gedview/view/nav.h"
 
 static const char *GEDCOM_PATH = "/tmp/gedcom-test.ged";
 
@@ -136,6 +137,30 @@ static void draw_status_affiche_statut_quand_couleurs_desactivees(void) {
     GEDVIEW_SETENV("HOME", "/tmp");
 }
 
+/* Vérifie que draw_status affiche le statut de filtre quand le filtre est applique, sans panneau ouvert. */
+static void draw_status_affiche_statut_filtre_quand_filtre_applique(void) {
+    // Given
+    ScreenCtx ctx = {0};
+    ctx.colors_enabled = 1;
+    GEDVIEW_UNSETENV("HOME");
+    init_screen();
+    Nav nav;
+    nav_init(&nav);
+    nav.filter_applied = 1;
+
+    // When
+    draw_status(&ctx, 0, &nav, GEDCOM_PATH);
+
+    // Then : la ligne commence par le statut de filtre, pas le statut simple
+    const char *line = ncurses_stub_stdscr_line(LINES - 1);
+    TEST_ASSERT_NOT_NULL(line);
+    TEST_ASSERT_TRUE_MESSAGE(strncmp(line, "STATUS_FILTER", 13) == 0,
+                             "le statut de filtre devrait figur en tete de ligne");
+
+    finish_screen();
+    GEDVIEW_SETENV("HOME", "/tmp");
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(draw_status_affiche_statut_et_chemin_complet_sans_home);
@@ -143,5 +168,6 @@ int main(void) {
     RUN_TEST(draw_status_chemin_null_ne_crash_pas);
     RUN_TEST(draw_status_affiche_statut_arbre_quand_tree_non_nul);
     RUN_TEST(draw_status_affiche_statut_quand_couleurs_desactivees);
+    RUN_TEST(draw_status_affiche_statut_filtre_quand_filtre_applique);
     return UNITY_END();
 }

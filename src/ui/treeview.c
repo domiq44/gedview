@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "gedview/core/alloc.h"
 #include "gedview/i18n/i18n.h"
 #include "gedview/view/family.h"
 #include "gedview/view/pedigree.h"
@@ -79,10 +80,62 @@ static void draw_links(WINDOW *win, const Pedigree *p, int n, int x, int y_origi
     }
 }
 
+/* Largeur d'affichage (colonnes) d'un point de code : 2 pour le texte pleine largeur/CJK, sinon 1. */
+static int utf8_cp_width(int cp) {
+    if (cp < 32 || (cp >= 0x7F && cp < 0xA0)) return 0; /* contrôles */
+    if ((cp >= 0x1100 && cp <= 0x115F) || (cp >= 0x2E80 && cp <= 0xA4CF) || (cp >= 0xAC00 && cp <= 0xD7A3) ||
+        (cp >= 0xF900 && cp <= 0xFAFF) || (cp >= 0xFE10 && cp <= 0xFE1F) || (cp >= 0xFE30 && cp <= 0xFE6F) ||
+        (cp >= 0xFF00 && cp <= 0xFF60) || (cp >= 0xFFE0 && cp <= 0xFFE6) || (cp >= 0x1F300 && cp <= 0x1FAFF))
+        return 2;
+    return 1;
+}
+
+/* Copie dans dst au plus les caractères UTF-8 de src dont la largeur d'affichage cumulative ne dépasse pas
+   max_cols, sans couper une séquence ni un caractère pleine largeur. Retourne dst. */
+static char *truncate_utf8_cols(const char *src, char *dst, size_t dst_sz, int max_cols) {
+    size_t used = 0;
+    if (dst_sz == 0) return dst;
+    const char *p = src;
+    int cols = 0;
+    while (*p && cols < max_cols) {
+        unsigned char b0 = (unsigned char)*p;
+        int len, cp;
+        if (b0 < 0x80) {
+            len = 1;
+            cp = b0;
+        } else if ((b0 & 0xE0) == 0xC0) {
+            len = 2;
+            cp = ((b0 & 0x1F) << 6) | ((unsigned char)p[1] & 0x3F);
+        } else if ((b0 & 0xF0) == 0xE0) {
+            len = 3;
+            cp = ((b0 & 0x0F) << 12) | (((unsigned char)p[1] & 0x3F) << 6) | ((unsigned char)p[2] & 0x3F);
+        } else if ((b0 & 0xF8) == 0xF0) {
+            len = 4;
+            cp = ((b0 & 0x07) << 18) | (((unsigned char)p[1] & 0x3F) << 12) |
+                 (((unsigned char)p[2] & 0x3F) << 6) | ((unsigned char)p[3] & 0x3F);
+        } else { /* octet invalide : le copier seul plutôt que de casser la suite */
+            if (used + 1 >= dst_sz) break;
+            dst[used++] = *p++;
+            dst[used] = 0;
+            continue;
+        }
+        int w = utf8_cp_width(cp);
+        if (cols + w > max_cols) break;
+        if (used + (size_t)len >= dst_sz) break;
+        memcpy(dst + used, p, (size_t)len);
+        used += (size_t)len;
+        cols += w;
+        p += len;
+    }
+    dst[used] = 0;
+    return dst;
+}
+
 /* Dessine la case n à (x, y), clippée aux lignes 1..rows, et enregistre sa zone cliquable. */
 static void draw_box(ScreenCtx *ctx, WINDOW *win, const Pedigree *p, int n, int x, int y, int box_w, int rows,
                      int selected) {
     const char *text[PEDIGREE_BOX_LINES] = {p->box[n].label, p->box[n].dates};
+    char line[128];
     int first_visible = -1, visible = 0;
     for (int i = 0; i < PEDIGREE_BOX_LINES; i++) {
         if (y + i < 1 || y + i > rows) continue;
@@ -90,7 +143,8 @@ static void draw_box(ScreenCtx *ctx, WINDOW *win, const Pedigree *p, int n, int 
         visible++;
         wattrset(win, selected ? selected_attrs(ctx) : 0);
         mvwhline(win, y + i, x, ' ', box_w);
-        screen_add_utf8_str(win, y + i, x, text[i]);
+        truncate_utf8_cols(text[i], line, sizeof line, box_w);
+        screen_add_utf8_str(win, y + i, x, line);
         wattrset(win, A_NORMAL);
     }
     if (visible) {
@@ -130,19 +184,22 @@ void treeview_draw(ScreenCtx *ctx, WINDOW *win, const Database *db, const Nav *n
     draw_frame(ctx, win, T(S_T_TREE));
 
     memset(ctx->tree_hits, 0, sizeof ctx->tree_hits);
-    Pedigree p;
-    pedigree_build(&p, db, nav_current(nav, db));
-    int sel =
-        nav->tree_sel >= 1 && nav->tree_sel < PEDIGREE_SLOTS && p.box[nav->tree_sel].indi ? nav->tree_sel : 1;
+    Pedigree *p = gedview_malloc(sizeof *p);
+    if (!p) return;
+    pedigree_build(p, db, nav_current(nav, db));
+    int sel = nav->tree_sel >= 1 && nav->tree_sel < PEDIGREE_SLOTS && p->box[nav->tree_sel].indi
+                  ? nav->tree_sel
+                  : 1;
 
     int first_gen, box_w, step;
-    int y_origin = arrange(&p, sel, w, h, &first_gen, &box_w, &step);
+    int y_origin = arrange(p, sel, w, h, &first_gen, &box_w, &step);
     for (int n = 1; n < PEDIGREE_SLOTS; n++) {
-        if (!pedigree_visible(&p, n)) continue;
+        if (!pedigree_visible(p, n)) continue;
         int x = 1 + ((pedigree_gen(n) - first_gen) * step);
-        draw_links(win, &p, n, x + box_w, y_origin, 1, h - 2);
-        draw_box(ctx, win, &p, n, x, y_origin + pedigree_row(&p, n), box_w, h - 2, n == sel);
+        draw_links(win, p, n, x + box_w, y_origin, 1, h - 2);
+        draw_box(ctx, win, p, n, x, y_origin + pedigree_row(p, n), box_w, h - 2, n == sel);
     }
+    gedview_free(p);
 }
 
 /* Ligne d'une liste : texte et indicateur d'intitulé de groupe (non sélectionnable). */
@@ -194,14 +251,21 @@ static int build_menu_lines(PopupLine *lines, const Database *db, const Nav *nav
 /* Dessine dans une fenêtre centrée la liste ouverte (enfants ou proches), défilante autour de la sélection.
  */
 void treeview_draw_menu(const ScreenCtx *ctx, int cols, int lines, const Database *db, const Nav *nav) {
-    PopupLine lines_buf[FAMILY_MAX_RELATIVES + REL_COUNT];
+    PopupLine *lines_buf = gedview_malloc((FAMILY_MAX_RELATIVES + REL_COUNT) * sizeof *lines_buf);
+    if (!lines_buf) return;
     int sel, count = build_menu_lines(lines_buf, db, nav, &sel);
     int w = cols - 2 < 64 ? cols - 2 : 64;
     int rows = count < lines - 5 ? count : lines - 5;
-    if (count < 1 || rows < 1 || w < 10) return;
+    if (count < 1 || rows < 1 || w < 10) {
+        gedview_free(lines_buf);
+        return;
+    }
     int h = rows + 2;
     WINDOW *menu = newwin(h, w, (lines - 1 - h) / 2, (cols - w) / 2);
-    if (!menu) return;
+    if (!menu) {
+        gedview_free(lines_buf);
+        return;
+    }
 
     int first = sel < rows ? 0 : sel - rows + 1;
     draw_frame(ctx, menu, T(nav->menu == NAV_MENU_CHILDREN ? S_T_CHILDREN : S_T_RELATIVES));
@@ -215,6 +279,7 @@ void treeview_draw_menu(const ScreenCtx *ctx, int cols, int lines, const Databas
     }
     wnoutrefresh(menu);
     delwin(menu);
+    gedview_free(lines_buf);
 }
 
 /* Retourne la case dont la zone contient le clic gauche en attente. */

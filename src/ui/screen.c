@@ -11,6 +11,7 @@
 
 #include "gedview/i18n/i18n.h"
 
+#include "gedview/core/alloc.h"
 #include "gedview/core/utf8_console.h"
 
 /* Configure les paires de couleurs disponibles et active le mode couleur si possible. */
@@ -31,7 +32,7 @@ static void init_colors(ScreenCtx *ctx) {
 
 /* Crée et initialise un contexte d'affichage. */
 ScreenCtx *screen_ctx_create(void) {
-    ScreenCtx *ctx = calloc(1, sizeof(ScreenCtx));
+    ScreenCtx *ctx = gedview_calloc(1, sizeof(ScreenCtx));
     if (!ctx) return NULL;
     ctx->invalid = 1;
     ctx->page_rows = 0;
@@ -46,7 +47,7 @@ void screen_ctx_destroy(ScreenCtx *ctx) {
     if (ctx->filter_win) delwin(ctx->filter_win);
     if (ctx->tree_win) delwin(ctx->tree_win);
     if (ctx->cit_win) delwin(ctx->cit_win);
-    free(ctx);
+    gedview_free(ctx);
 }
 
 /* Initialise ncurses et active les options de terminal nécessaires à l'application. */

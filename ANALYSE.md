@@ -54,6 +54,7 @@ GedView est une visionneuse GEDCOM en C11 + ncurses compacte, lisible et fonctio
 Vérification : la numérotation Ahnentafel fait que les parents de `n` sont `2n` (père) et `2n+1` (mère), et que **l’enfant** de `n` est `n/2`. Le code de `pedigree_move` est donc correct : `PED_CHILD` retourne `n/2` (l’enfant) et `PED_PARENT` retourne `2n`/`2n+1` (le père, puis la mère). Les identifiants `PED_CHILD`/`PED_PARENT` étaient donc justes pour l’Ahnentafel ; l’analyse initiale avait interprété `n/2` comme le parent.
 
 Correction apportée (clarification plutôt que renommage de code correct) :
+
 - `src/view/pedigree.c` : commentaire de `pedigree_move` explicitant la numérotation Ahnentafel (« parents de n = 2n/2n+1, enfant de n = n/2 ; PED_CHILD descend, PED_PARENT remonte »).
 - `include/gedview/view/pedigree.h` : commentaire de `pedigree_move` mis à jour avec la même explication.
 - `tests/view/test_pedigree.c` : le test `pedigree_move_child_goes_back_toward_the_root` (nom trompeur, il vérifie que PED_CHILD va vers l’enfant) a été renommé `pedigree_move_child_goes_to_the_child` avec un commentaire exact ; le test `pedigree_move_returns_same_when_target_does_not_exist` avait un commentaire corrigé.
