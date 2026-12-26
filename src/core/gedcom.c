@@ -44,14 +44,16 @@ static void add_child(Node *p, Node *c) {
     p->last = c;
 }
 
-/* Ajoute s à la valeur de n, avec un saut de ligne lorsque newline est vrai. */
-static void append_value(Node *n, const char *s, int newline) {
+/* Ajoute s à la valeur de n, avec un saut de ligne lorsque newline est vrai.
+   Retourne 1 en cas de succès, 0 si l'allocation échoue (la valeur est alors inchangée). */
+static int append_value(Node *n, const char *s, int newline) {
     size_t a = strlen(n->value), b = strlen(s);
     char *grown = gedview_realloc(n->value, a + b + 2);
-    if (!grown) return;
+    if (!grown) return 0;
     n->value = grown;
     if (newline) n->value[a++] = '\n';
     memcpy(n->value + a, s, b + 1);
+    return 1;
 }
 
 /* Libère récursivement une chaîne de frères et chacun de leurs sous-arbres. */
@@ -62,7 +64,7 @@ static void free_tree(Node *n) {
         gedview_free(n->xref);
         gedview_free(n->tag);
         gedview_free(n->value);
-        free(n);
+        gedview_free(n);
         n = next;
     }
 }
@@ -108,7 +110,8 @@ Node *gedcom_parse_with_warnings(const char *path, size_t *ignored_lines) {
     size_t line_number = 0;
     size_t line_len = 0;
     size_t bytes_read = 0;
-    while (gedview_read_line(f, &buf, &cap, 4096, &line_len)) {
+    int read_ret;
+    while ((read_ret = gedview_read_line(f, &buf, &cap, 4096, &line_len)) > 0) {
         bytes_read += line_len;
         if (bytes_read > MAX_GEDCOM_BYTES) {
             warn_line(path, line_number, "GEDCOM file too large", ignored_lines);
@@ -123,7 +126,9 @@ Node *gedcom_parse_with_warnings(const char *path, size_t *ignored_lines) {
             eol++;
         buf[eol] = 0;
         char *p = buf;
-        if ((unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB && (unsigned char)p[2] == 0xBF) p += 3;
+        if (line_len >= 3 && (unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB &&
+            (unsigned char)p[2] == 0xBF)
+            p += 3;
         while (*p == ' ')
             p++;
         if (!*p) continue;
@@ -166,7 +171,9 @@ Node *gedcom_parse_with_warnings(const char *path, size_t *ignored_lines) {
             continue;
         }
         if (level > 0 && (!strcmp(tag, "CONC") || !strcmp(tag, "CONT"))) {
-            append_value(stack[level], value, tag[3] == 'T');
+            if (!append_value(stack[level], value, tag[3] == 'T')) {
+                warn_line(path, line_number, "ignoring GEDCOM line (allocation failure)", ignored_lines);
+            }
             continue;
         }
         Node *n = new_node(level, xref, tag, value);
@@ -178,6 +185,13 @@ Node *gedcom_parse_with_warnings(const char *path, size_t *ignored_lines) {
         stack[level + 1] = n;
         for (int i = level + 2; i < MAX_LEVEL + 2; i++)
             stack[i] = NULL;
+    }
+    if (read_ret < 0) {
+        fprintf(stderr, "%s: read error\n", path);
+        gedcom_free(root);
+        gedview_free(buf);
+        fclose(f);
+        return NULL;
     }
     int read_error = ferror(f);
     gedview_free(buf);

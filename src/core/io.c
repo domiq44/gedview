@@ -18,10 +18,10 @@ int gedview_read_line(FILE *f, char **buf, size_t *cap, size_t initial_cap, size
             size_t next = *cap ? *cap * 2 : initial_cap;
             if (next <= *cap) {
                 errno = ENOMEM;
-                return 0;
+                return -1;
             }
             char *grown = gedview_realloc(*buf, next);
-            if (!grown) return 0;
+            if (!grown) return -1;
             *buf = grown;
             *cap = next;
         }

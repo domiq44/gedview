@@ -436,6 +436,7 @@ void nav_filter_input(Nav *nav, int c) {
 Pedigree *nav_pedigree(Nav *nav, const Database *db) {
     if (!nav->pedigree) {
         nav->pedigree = gedview_malloc(sizeof(Pedigree));
+        if (!nav->pedigree) return NULL;
         nav->pedigree_valid = 0;
     }
     const Node *root = nav_current(nav, db);

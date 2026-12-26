@@ -1,10 +1,22 @@
 /* Tests unitaires du parseur GEDCOM : structure d'arbre, parsing avec avertissements, libellés et XREF. */
 #include "gedview/core/gedcom.h"
+#include "gedview/core/alloc.h"
 #include "support/fixtures.h"
 #include "support/unity_support.h"
 
 #include <stdio.h>
 #include <string.h>
+
+/* Handler de test qui enregistre l'opération ayant échoué. */
+static const char *gedcom_last_failed_op = NULL;
+
+static void gedcom_test_alloc_fail_handler(const char *operation) { gedcom_last_failed_op = operation; }
+
+static void gedcom_reset_handler(void) {
+    gedcom_last_failed_op = NULL;
+    gedview_alloc_set_fail_next(0);
+    gedview_set_alloc_handler(NULL);
+}
 
 /* Vérifie que le parseur retourne NULL si le fichier demandé n'existe pas. */
 static void parse_returns_null_when_file_does_not_exist(void) {
@@ -172,6 +184,34 @@ static void parse_ignores_utf8_byte_order_mark(void) {
     TEST_ASSERT_EQUAL_STRING("HEAD", root->child->tag);
 }
 
+/* Vérifie qu'un BOM tronqué à un seul octet ne lit pas hors des limites du tampon. */
+static void parse_ignores_short_byte_order_mark_without_crash(void) {
+    // Given
+    const char *text = "\xEF"
+                       "0 HEAD\n";
+
+    // When
+    Node *root = fx_parse(text);
+
+    // Then : l'octet isolé n'est pas un chiffre, la ligne est ignorée sans crash
+    TEST_ASSERT_NOT_NULL(root);
+    TEST_ASSERT_NULL(root->child);
+}
+
+/* Vérifie qu'un BOM tronqué à deux octets ne lit pas hors des limites du tampon. */
+static void parse_ignores_two_byte_byte_order_mark_without_crash(void) {
+    // Given
+    const char *text = "\xEF\xBB"
+                       "0 HEAD\n";
+
+    // When
+    Node *root = fx_parse(text);
+
+    // Then : les deux octets isolés ne forment pas un chiffre, la ligne est ignorée
+    TEST_ASSERT_NOT_NULL(root);
+    TEST_ASSERT_NULL(root->child);
+}
+
 /* Vérifie que les fins de ligne CRLF ne sont pas conservées dans les valeurs. */
 static void parse_strips_windows_line_endings(void) {
     // Given
@@ -234,6 +274,30 @@ static void parse_reports_the_number_of_ignored_lines(void) {
     TEST_ASSERT_NOT_NULL(root);
     TEST_ASSERT_EQUAL_INT(2, (int)ignored_lines);
     TEST_ASSERT_EQUAL_STRING("HEAD", root->child->tag);
+}
+
+/* Vérifie que le parseur retourne NULL quand la première allocation échoue (lecture impossible). */
+static void parse_returns_null_on_allocation_failure(void) {
+    // Given
+    const char *dir = fx_tempdir();
+    const char *filename = "oom.ged";
+    fx_write(dir, filename, "0 HEAD\n");
+    char path[512];
+    snprintf(path, sizeof path, "%s/%s", dir, filename);
+
+    gedcom_reset_handler();
+    gedview_set_alloc_handler(gedcom_test_alloc_fail_handler);
+    gedview_alloc_set_fail_next(1);
+
+    // When
+    size_t ignored = 0;
+    Node *root = gedcom_parse_with_warnings(path, &ignored);
+
+    // Then
+    TEST_ASSERT_NULL(root);
+    TEST_ASSERT_EQUAL_STRING("malloc", gedcom_last_failed_op);
+
+    gedcom_reset_handler();
 }
 
 /* Vérifie que le destructeur accepte une racine NULL sans effet. */
@@ -482,8 +546,11 @@ int main(void) {
     RUN_TEST(parse_merges_conc_line_into_parent_value_without_separator);
     RUN_TEST(parse_merges_cont_line_into_parent_value_with_newline);
     RUN_TEST(parse_ignores_utf8_byte_order_mark);
+    RUN_TEST(parse_ignores_short_byte_order_mark_without_crash);
+    RUN_TEST(parse_ignores_two_byte_byte_order_mark_without_crash);
     RUN_TEST(parse_strips_windows_line_endings);
     RUN_TEST(parse_preserves_values_longer_than_the_initial_line_buffer);
+    RUN_TEST(parse_returns_null_on_allocation_failure);
     RUN_TEST(parse_skips_lines_that_do_not_start_with_a_level);
     RUN_TEST(parse_reports_the_number_of_ignored_lines);
     RUN_TEST(parse_ignores_a_deeper_line_after_a_malformed_parent_line);

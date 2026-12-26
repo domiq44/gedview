@@ -5,6 +5,19 @@
 
 #include <string.h>
 
+#include "gedview/core/alloc.h"
+
+/* Handler de test qui enregistre l'opération ayant échoué. */
+static const char *nav_last_failed_op = NULL;
+
+static void nav_test_alloc_fail_handler(const char *operation) { nav_last_failed_op = operation; }
+
+static void nav_reset_handler(void) {
+    nav_last_failed_op = NULL;
+    gedview_alloc_set_fail_next(0);
+    gedview_set_alloc_handler(NULL);
+}
+
 /* Individus triés : Alice (I1, F), Bob (I2, M), Carol (I3, F). Une famille F1, une source S1. */
 static const char *TREE = "0 @I1@ INDI\n1 NAME Alice/ALPHA/\n1 SEX F\n"
                           "0 @I2@ INDI\n1 NAME Bob/BRAVO/\n1 SEX M\n"
@@ -609,6 +622,27 @@ static void nav_set_kind_closes_the_filter_panel(void) {
     TEST_ASSERT_EQUAL_INT(0, nav.filter_panel);
 }
 
+/* Vérifie que nav_pedigree retourne NULL en cas d'échec d'allocation. */
+static void nav_pedigree_returns_null_on_allocation_failure(void) {
+    // Given
+    Database db TL_AUTOCLEAN(db_destroy);
+    fx_database(TREE, &db);
+    Nav nav TL_AUTOCLEAN(nav_destroy);
+    nav_init(&nav);
+
+    nav_reset_handler();
+    gedview_set_alloc_handler(nav_test_alloc_fail_handler);
+    gedview_alloc_set_fail_next(1);
+
+    // When
+    Pedigree *p = nav_pedigree(&nav, &db);
+
+    // Then
+    TEST_ASSERT_NULL(p);
+
+    nav_reset_handler();
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(nav_init_starts_on_the_individuals_list_at_the_top);
@@ -642,5 +676,6 @@ int main(void) {
     RUN_TEST(nav_filter_input_accepts_utf8_bytes_in_value);
     RUN_TEST(nav_filter_input_backspace_removes_utf8_character);
     RUN_TEST(nav_set_kind_closes_the_filter_panel);
+    RUN_TEST(nav_pedigree_returns_null_on_allocation_failure);
     return UNITY_END();
 }

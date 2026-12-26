@@ -161,7 +161,8 @@ void catalog_load(Catalog *c, const char *dir, const char *code) {
     if (!f) return;
     char *line = NULL;
     size_t cap = 0;
-    while (gedview_read_line(f, &line, &cap, 256, NULL)) {
+    int read_ret;
+    while ((read_ret = gedview_read_line(f, &line, &cap, 256, NULL)) > 0) {
         char *eol = strpbrk(line, "\r\n");
         if (eol) *eol = 0;
         char *eq = strchr(line, '=');
@@ -169,6 +170,11 @@ void catalog_load(Catalog *c, const char *dir, const char *code) {
         *eq = 0;
         unescape(eq + 1);
         set_entry(c, line, eq + 1);
+    }
+    if (read_ret < 0) {
+        free(line);
+        fclose(f);
+        return;
     }
     free(line);
     fclose(f);

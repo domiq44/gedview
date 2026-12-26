@@ -44,13 +44,14 @@ void treenav_move(Nav *nav, const Database *db, PedigreeMove move) {
         return;
     }
     Pedigree *p = nav_pedigree(nav, db);
+    if (!p) return;
     nav->tree_sel = pedigree_move(p, nav->tree_sel, move);
 }
 
 /* Sélectionne l'individu de la case n et ramène la sélection de l'arbre à la racine. */
 void treenav_recenter(Nav *nav, const Database *db, int n) {
     Pedigree *p = nav_pedigree(nav, db);
-    if (n < 1 || n >= PEDIGREE_SLOTS || !p->box[n].indi) return;
+    if (!p || n < 1 || n >= PEDIGREE_SLOTS || !p->box[n].indi) return;
     nav_select_individual(nav, db, p->box[n].indi);
     nav->pedigree_valid = 0; /* l'individu courant a changé : le cache est obsolète */
     nav->tree_sel = 1;
