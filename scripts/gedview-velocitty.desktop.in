@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=GedView (Velocity)
+Comment=Visionneuse de fichiers GEDCOM
+Exec=velocitty -e "@BINDIR@/gedview-open %f"
+Terminal=false
+Categories=Utility;X-Genealogy;
+MimeType=text/vnd.familysearch.gedcom;application/x-gedcom;
