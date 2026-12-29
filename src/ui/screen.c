@@ -205,7 +205,7 @@ void screen_draw(ScreenCtx *ctx, const Database *db, Nav *nav, const Detail *d, 
     werase(ctx->list_win);
     werase(ctx->detail_win);
     draw_list(ctx, db, nav);
-    draw_detail(ctx, nav, d);
+    draw_detail(ctx, nav, d, gedcom_path);
     wnoutrefresh(ctx->list_win);
     wnoutrefresh(ctx->detail_win);
     if (filter) {

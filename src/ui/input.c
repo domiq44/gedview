@@ -188,6 +188,15 @@ int input_handle_key(int key, const Database *db, Nav *nav, const Detail *d, con
     case 'g': /* F3 est souvent interceptée par l'éditeur ou le terminal */
         nav_search_next(nav, db);
         break;
+    case 'R':
+        nav->detail_gedcom = 1;
+        break;
+    case 'D':
+        nav->detail_gedcom = 0;
+        break;
+    case '+':
+        nav->gedcom_indent = nav->gedcom_indent ? 0 : 2;
+        break;
     case KEY_BACKSPACE:
     case 127:
     case 8:

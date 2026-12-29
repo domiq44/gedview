@@ -8,6 +8,7 @@ T_OBJ= Medien (%d/%d)
 T_NOTE= Notizen (%d/%d) 
 T_CITA= Quellenangaben (%d/%d)
 DETAIL= Details 
+GEDCOM= GEDCOM 
 FILTER= Filter
 FILTER_BTN= Filtern
 LIST_FILTERED= (gefiltert)

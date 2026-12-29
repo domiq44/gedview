@@ -12,7 +12,10 @@
 #include "gedview/view/nav_history.h"
 
 /* Initialise Nav à la vue par défaut avec toutes les positions nulles. */
-void nav_init(Nav *nav) { memset(nav, 0, sizeof *nav); }
+void nav_init(Nav *nav) {
+    memset(nav, 0, sizeof *nav);
+    nav->gedcom_indent = 2;
+}
 
 /* Libère le tableau d'historique détenu par Nav et le pedigree mis en cache. */
 void nav_destroy(Nav *nav) {

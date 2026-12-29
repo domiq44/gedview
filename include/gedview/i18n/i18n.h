@@ -14,6 +14,7 @@ enum {
     S_T_NOTE,
     S_T_CITA,
     S_DETAIL,
+    S_GEDCOM,
     S_SEARCH,
     S_STATUS,
     S_SMALLSCREEN,

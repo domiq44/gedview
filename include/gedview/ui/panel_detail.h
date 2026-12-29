@@ -11,6 +11,6 @@
 struct ScreenCtx; /* forward declaration : défini dans ui/screen.h */
 
 /* Dessine le panneau de détail droit. */
-void draw_detail(const struct ScreenCtx *ctx, const Nav *nav, const Detail *d);
+void draw_detail(const struct ScreenCtx *ctx, const Nav *nav, const Detail *d, const char *gedcom_path);
 
 #endif

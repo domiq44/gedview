@@ -31,6 +31,9 @@ cmake --build build -j
 | `Ctrl-L` | redessin complet de l'écran |
 | `l` | changer de langue |
 | `v` | couleur / monochrome |
+| `+` | bascule l'indentation du panneau GEDCOM |
+| `R` | afficher la vue GEDCOM brute de l'individu courant (indentée) |
+| `D` | revenir au panneau Détail |
 | `h` ou `F1` ou `?` | aide |
 | `q` | quitter |
 | `p` | (arbre) ouvrir la liste des proches de la personne centrale |

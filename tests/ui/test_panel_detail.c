@@ -67,7 +67,7 @@ static void draw_detail_shows_title(void) {
     ctx.detail_win = win;
 
     // When
-    draw_detail(&ctx, &nav, &d);
+    draw_detail(&ctx, &nav, &d, NULL);
 
     // Then
     const char *line = ncurses_stub_window_line(win, 0);
@@ -94,7 +94,7 @@ static void draw_detail_shows_app_version(void) {
     ctx.detail_win = win;
 
     // When
-    draw_detail(&ctx, &nav, &d);
+    draw_detail(&ctx, &nav, &d, NULL);
 
     // Then
     const char *line = ncurses_stub_window_line(win, 0);
@@ -121,7 +121,7 @@ static void draw_detail_shows_individual_lines(void) {
     ctx.detail_win = win;
 
     // When
-    draw_detail(&ctx, &nav, &d);
+    draw_detail(&ctx, &nav, &d, NULL);
 
     // Then
     int found_name = 0;
@@ -151,7 +151,7 @@ static void draw_detail_on_empty_detail_shows_title_only(void) {
     ctx.detail_win = win;
 
     // When
-    draw_detail(&ctx, &nav, &d);
+    draw_detail(&ctx, &nav, &d, NULL);
 
     // Then
     const char *line = ncurses_stub_window_line(win, 0);
@@ -181,7 +181,7 @@ static void draw_detail_shows_valid_xref_link(void) {
     ctx.detail_win = win;
 
     // When
-    draw_detail(&ctx, &nav, &d);
+    draw_detail(&ctx, &nav, &d, NULL);
 
     // Then : le XREF @F1@ apparait dans une ligne de détail (lien vers la famille)
     int found_link = 0;
