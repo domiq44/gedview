@@ -44,8 +44,6 @@ int session_run(ScreenCtx *ctx, const Database *db, Nav *nav, Detail *detail, co
             prev_focus = nav->focus_detail;
         }
         const Node *cur = nav_current(nav, db);
-        const Node *cit = nav_cit_current(nav, db);
-        nav->gedcom_record = cit ? cit : cur;
         if (cur)
             detail_build(detail, db, nav->kind, cur);
         else

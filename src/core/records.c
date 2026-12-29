@@ -183,10 +183,18 @@ static const KindInfo KINDS[K_CITA] = {
     [K_REPO] = {"REPO", repo_label}, [K_OBJ] = {"OBJE", obj_label}, [K_NOTE] = {"NOTE", note_label},
 };
 
+/* Remplace les retours à la ligne par des espaces : un libellé tient sur une ligne. */
+static void label_one_line(char *s) {
+    if (!s) return;
+    for (char *p = s; *p; p++)
+        if (*p == '\n' || *p == '\r') *p = ' ';
+}
+
 /* Sélectionne le formateur adapté à kind et produit son libellé borné. */
 void record_label(const Database *db, Kind kind, const Node *rec, char *out, size_t sz) {
     if (kind == K_CITA) {
         citation_label(db, rec, out, sz);
+        label_one_line(out);
         return;
     }
     if (kind < 0 || kind >= K_CITA) {
@@ -194,6 +202,7 @@ void record_label(const Database *db, Kind kind, const Node *rec, char *out, siz
         return;
     }
     KINDS[kind].label(db, rec, out, sz);
+    label_one_line(out);
 }
 
 /* Retourne le type associé à un tag d'enregistrement de niveau zéro, ou -1. */

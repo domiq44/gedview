@@ -14,6 +14,11 @@ static const char *TREE = "0 @I1@ INDI\n1 NAME Alice/ALPHA/\n"
 
 #define FAR (1 << 30)
 
+/* Enregistrement avec deux CONT dans un ADDR : 6 lignes d'affichage pour 2 nœuds. */
+static const char *MULTILINE_TREE =
+    "0 @I1@ INDI\n1 NAME Alice/ALPHA/\n1 ADDR 1 rue\n2 CONT Impasse HOUPER\n2 CONT "
+    "Bringuezac\n1 PHON 02 69 69 69 69\n";
+
 /* --- nav_move --- */
 
 /* Vérifie qu'un déplacement vers le bas sélectionne l'élément suivant. */
@@ -247,6 +252,50 @@ static void nav_scroll_resets_the_detail_selection_when_there_are_no_lines(void)
 
     // Then
     TEST_ASSERT_EQUAL_INT(0, nav.det_sel);
+}
+
+/* --- défilement de la vue GEDCOM (lignes aplaties) --- */
+
+/* Vérifie que le déplacement du détail GEDCOM utilise le nombre de lignes aplaties des CONT. */
+static void nav_move_in_gedcom_view_uses_the_flattened_line_count(void) {
+    // Given
+    Database db TL_AUTOCLEAN(db_destroy);
+    fx_database(MULTILINE_TREE, &db);
+    Nav nav TL_AUTOCLEAN(nav_destroy);
+    nav_init(&nav);
+    nav.kind = K_INDI;
+    nav.sel = 0;
+    nav.focus_detail = 1;
+    nav.detail_gedcom = 1;
+    nav.det_sel = 1;
+    Detail d = {.count = 2};
+
+    // When
+    nav_move(&nav, &db, &d, FAR);
+
+    // Then
+    TEST_ASSERT_EQUAL_INT(5, nav.det_sel);
+}
+
+/* Vérifie que le défilement du détail GEDCOM clampe à la dernière ligne aplatie. */
+static void nav_scroll_in_gedcom_view_clamps_to_the_flattened_line_count(void) {
+    // Given
+    Database db TL_AUTOCLEAN(db_destroy);
+    fx_database(MULTILINE_TREE, &db);
+    Nav nav TL_AUTOCLEAN(nav_destroy);
+    nav_init(&nav);
+    nav.kind = K_INDI;
+    nav.focus_detail = 1;
+    nav.detail_gedcom = 1;
+    nav.det_sel = 9;
+    Detail d = {.count = 2};
+
+    // When
+    nav_scroll(&nav, &db, &d, 5);
+
+    // Then
+    TEST_ASSERT_EQUAL_INT(5, nav.det_sel);
+    TEST_ASSERT_EQUAL_INT(1, nav.det_top);
 }
 
 /* --- citations (focus == 2, kind == K_SRC) --- */

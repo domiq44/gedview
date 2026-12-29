@@ -146,7 +146,7 @@ static void draw_detail_shows_title(void) {
     ctx.detail_win = win;
 
     // When
-    draw_detail(&ctx, &nav, &d, NULL);
+    draw_detail(&ctx, &nav, &d, &db);
 
     // Then
     TEST_ASSERT_NOT_NULL(ncurses_stub_window_line(win, 0));
@@ -172,7 +172,7 @@ static void draw_detail_shows_app_version(void) {
     ctx.detail_win = win;
 
     // When
-    draw_detail(&ctx, &nav, &d, NULL);
+    draw_detail(&ctx, &nav, &d, &db);
 
     // Then
     TEST_ASSERT_NOT_NULL(ncurses_stub_window_line(win, 0));
@@ -198,7 +198,7 @@ static void draw_detail_shows_individual_lines(void) {
     ctx.detail_win = win;
 
     // When
-    draw_detail(&ctx, &nav, &d, NULL);
+    draw_detail(&ctx, &nav, &d, &db);
 
     // Then
     int found_name = 0;
@@ -224,11 +224,13 @@ static void draw_detail_on_empty_detail_shows_title_only(void) {
     build_nav(&nav);
     Detail d TL_AUTOCLEAN(detail_destroy) = {0};
     d.count = 0;
+    Database db TL_AUTOCLEAN(db_destroy);
+    build_db(&db);
     WINDOW *win = newwin(24, 80, 0, 0);
     ctx.detail_win = win;
 
     // When
-    draw_detail(&ctx, &nav, &d, NULL);
+    draw_detail(&ctx, &nav, &d, &db);
 
     // Then
     TEST_ASSERT_NOT_NULL(ncurses_stub_window_line(win, 0));

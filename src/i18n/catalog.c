@@ -26,7 +26,7 @@ static const struct {
     [S_T_OBJ] = {"T_OBJ", 'd'},
     [S_T_NOTE] = {"T_NOTE", 'd'},
     [S_T_CITA] = {"T_CITA", 'd'},
-[S_DETAIL] = {"DETAIL", 0},
+    [S_DETAIL] = {"DETAIL", 0},
     [S_GEDCOM] = {"GEDCOM", 0},
     [S_SEARCH] = {"SEARCH", 's'},
     [S_STATUS] = {"STATUS", 0},

@@ -106,6 +106,20 @@ static void record_label_of_individual_is_the_formatted_name(void) {
     TEST_ASSERT_EQUAL_STRING("CURIE, Marie", out);
 }
 
+/* Vérifie qu'un libellé multiligne est ramené sur une ligne seule. */
+static void record_label_replaces_newlines_with_spaces(void) {
+    // Given
+    Database db TL_AUTOCLEAN(db_destroy);
+    fx_database("0 @I1@ INDI\n1 NAME John\n2 CONT Doe\n", &db);
+    char out[64];
+
+    // When
+    label_of(&db, K_INDI, "@I1@", out, sizeof out);
+
+    // Then
+    TEST_ASSERT_EQUAL_STRING("John Doe", out);
+}
+
 /* Vérifie qu'un individu sans tag NAME reçoit un libellé vide. */
 static void record_label_of_individual_without_name_is_empty(void) {
     // Given

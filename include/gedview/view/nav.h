@@ -56,7 +56,6 @@ typedef struct Nav {
     int filter_edit_value; /* 0 = on édite le tag, 1 = on édite la valeur */
     int detail_gedcom;     /* 1 si le panneau de détail affiche la vue GEDCOM brute */
     int gedcom_indent;     /* largeur d'indentation par niveau en vue GEDCOM */
-    const Node *gedcom_record; /* enregistrement courant pour la vue GEDCOM */
     int saved_sel[K_COUNT], saved_top[K_COUNT];         /* positions des listes inactives */
     int saved_cit_sel[K_COUNT], saved_cit_top[K_COUNT]; /* positions des citations inactives */
     NavHistoryEntry *history;

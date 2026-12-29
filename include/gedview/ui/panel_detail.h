@@ -10,7 +10,8 @@
 
 struct ScreenCtx; /* forward declaration : défini dans ui/screen.h */
 
-/* Dessine le panneau de détail droit. */
-void draw_detail(const struct ScreenCtx *ctx, const Nav *nav, const Detail *d, const char *gedcom_path);
+/* Dessine le panneau de détail droit ; en vue GEDCOM, affiche la section sélectionnée
+   (citation inline avec ses sous-lignes, ou enregistrement courant) depuis l'arbre. */
+void draw_detail(const struct ScreenCtx *ctx, const Nav *nav, const Detail *d, const Database *db);
 
 #endif

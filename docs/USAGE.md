@@ -32,7 +32,7 @@ cmake --build build -j
 | `l` | changer de langue |
 | `v` | couleur / monochrome |
 | `+` | bascule l'indentation du panneau GEDCOM |
-| `R` | afficher la vue GEDCOM brute de l'individu courant (indentée) |
+| `R` | afficher la vue GEDCOM brute de l'enregistrement courant (indentée) ; en vue Sources, c'est l'entité Source et non la citation inline |
 | `D` | revenir au panneau Détail |
 | `h` ou `F1` ou `?` | aide |
 | `q` | quitter |
@@ -49,4 +49,5 @@ Les lettres sont case-sensitive : les commandes sont en minuscules sauf `A`, `F`
 - La barre d'état affiche l'aide rapide et l'horloge.
 - `Tab` fait circuler le focus entre le panneau de liste, le détail et les citations (vue Sources) ; `Entrée` suit le lien sélectionné.
 - La vue Sources propose un panneau Citations et l'arbre d'ascendance s'affiche avec `A`.
+- La vue GEDCOM brute (`R`) affiche l'enregistrement courant ; en vue Sources, c'est toujours l'entité Source (`0 @S..@ SOUR`) et non la citation inline (`n SOUR @S..@`), donc changer de citation dans le panel Citations ne change pas le GEDCOM. Les valeurs sur plusieurs lignes (CONT/CONC) s'affichent sur des lignes d'affichage distinctes. Le fichier GEDCOM n'est jamais modifié.
 - La taille du terminal s'affiche dans le pied de page de l'aide.

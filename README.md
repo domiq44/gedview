@@ -32,6 +32,7 @@ cmake --build build -j
 - Arbre d'ascendance horizontal centré (touche `A`), navigable au clavier et à la souris.
 - Vue des citations GEDCOM (`SOUR` imbriqués avec XREF), distincte des enregistrements Source.
 - Panneau de détail avec liens cliquables entre enregistrements (conjoints, enfants, sources, dépôts…).
+- Vue GEDCOM brute indentée et colorisée (`R`/`D`) : elle affiche l'enregistrement courant ; en vue Sources, c'est l'entité Source (`0 @S..@ SOUR`) et non la citation inline. Les valeurs multilignes (CONT/CONC) s'affichent sur plusieurs lignes.
 - Ouverture avec `xdg-open` des URL HTTP(S) dans les notes et des PDF/images des médias.
 - Recherche par libellé ou XREF, filtre et reprise de session par fichier GEDCOM.
 - Interface multilingue (en, fr, es, de, it, pt), changement de langue à la volée.

@@ -1,5 +1,6 @@
 /* Déplacement et défilement de la sélection dans les vues. */
 #include "gedview/view/nav.h"
+#include "gedview/view/gedcom.h"
 
 #include <string.h>
 
@@ -35,7 +36,8 @@ void nav_move(Nav *nav, const Database *db, const Detail *d, int delta) {
         return;
     }
     int *sel = nav->focus_detail ? &nav->det_sel : &nav->sel;
-    int max = nav->focus_detail ? d->count : nav_count(nav, db);
+    int max =
+        nav->focus_detail ? (nav->detail_gedcom ? gedcom_line_count(nav, db) : d->count) : nav_count(nav, db);
     int next = *sel + delta;
     if (next >= max) next = max - 1;
     if (next < 0) next = 0;
@@ -46,7 +48,8 @@ void nav_move(Nav *nav, const Database *db, const Detail *d, int delta) {
 
 /* Borne la sélection du détail puis garde les sélections visibles dans les deux panneaux. */
 void nav_scroll(Nav *nav, const Database *db, const Detail *d, int rows) {
-    if (nav->det_sel >= d->count) nav->det_sel = d->count - 1;
+    int det_max = (nav->focus_detail == 1 && nav->detail_gedcom) ? gedcom_line_count(nav, db) : d->count;
+    if (nav->det_sel >= det_max) nav->det_sel = det_max > 0 ? det_max - 1 : 0;
     if (nav->det_sel < 0) nav->det_sel = 0;
     keep_visible(nav->sel, &nav->top, rows);
     keep_visible(nav->det_sel, &nav->det_top, rows);
